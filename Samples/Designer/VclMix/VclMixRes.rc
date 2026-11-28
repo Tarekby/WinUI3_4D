@@ -1,0 +1,3 @@
+// Manifest (common controls v6, per-monitor DPI) and the black VCL style of the dark theme
+1 24 "VclMix.manifest"
+WIN10DARK VCLSTYLE "Styles/Windows10Dark.vsf"

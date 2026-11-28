@@ -1,0 +1,23 @@
+﻿<Window
+    x:Class="AboutWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="About XAML Showcase">
+
+    <Window.SystemBackdrop>
+        <DesktopAcrylicBackdrop />
+    </Window.SystemBackdrop>
+
+    <!-- Second window: freed by WinUI for Delphi once closed -->
+    <StackPanel Padding="32" Spacing="12" VerticalAlignment="Center" Language="en-US">
+        <FontIcon Glyph="&#xE946;" FontSize="48" HorizontalAlignment="Left"
+                  Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+        <TextBlock Text="XAML Showcase" Style="{StaticResource TitleTextBlockStyle}" />
+        <TextBlock Text="Version 1.0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        <TextBlock TextWrapping="Wrap"
+                   Text="Built with Delphi and WinUI for Delphi: XAML windows and pages, native navigation, MVVM bindings, converters and validation, on WinUI 3 (Windows App SDK)." />
+        <TextBlock x:Name="Opened" Style="{StaticResource CaptionTextBlockStyle}"
+                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        <Button Content="Close" Click="Close_Click" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Right" />
+    </StackPanel>
+</Window>

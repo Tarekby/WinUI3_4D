@@ -1,0 +1,94 @@
+<Page
+    x:Class="StylesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    NavigationCacheMode="Required">
+
+    <!-- Native WinUI resources: the accent color of the application (set from Delphi),
+         lightweight styling of one control (its own Resources), and the named styles of
+         Styles.xaml, shared by every page -->
+    <ScrollViewer>
+        <StackPanel Padding="36,24" Spacing="16" MaxWidth="900" HorizontalAlignment="Left">
+            <TextBlock Text="Styles and colors" Style="{StaticResource TitleTextBlockStyle}" />
+            <TextBlock Text="Native WinUI resources: the accent color, per-control colors and the named styles of Styles.xaml."
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Style="{StaticResource Card}">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="Accent color" Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <TextBlock Text="TXamlApplication.SetAccentColor: every control that follows the accent changes at once."
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                        <!-- Tag: the color, read by Swatch_Click -->
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button AutomationProperties.AutomationId="SwatchSystem" Content="System" Tag="" Click="Swatch_Click" />
+                            <Button AutomationProperties.AutomationId="SwatchPurple" Content="Purple" Tag="8E44AD" Click="Swatch_Click"
+                                    Background="#FF8E44AD" Foreground="White" />
+                            <Button AutomationProperties.AutomationId="SwatchGreen" Content="Green" Tag="27AE60" Click="Swatch_Click"
+                                    Background="#FF27AE60" Foreground="White" />
+                            <Button AutomationProperties.AutomationId="SwatchOrange" Content="Orange" Tag="E67E22" Click="Swatch_Click"
+                                    Background="#FFE67E22" Foreground="White" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="16">
+                            <Button Content="Accent" Style="{StaticResource AccentButtonStyle}" />
+                            <ToggleSwitch IsOn="True" OnContent="On" OffContent="Off" MinWidth="0" />
+                            <CheckBox Content="Check box" IsChecked="True" />
+                        </StackPanel>
+                        <Slider Value="60" />
+                        <ProgressBar Value="60" />
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="1" Style="{StaticResource Card}">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="Per-control colors" Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <TextBlock Text="Lightweight styling: the control's own Resources replace the native keys, hover and pressed states are kept."
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                        <Button Content="Delete">
+                            <Button.Resources>
+                                <SolidColorBrush x:Key="ButtonBackground" Color="#FFE74C3C" />
+                                <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#E6E74C3C" />
+                                <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#CCE74C3C" />
+                                <SolidColorBrush x:Key="ButtonForeground" Color="White" />
+                                <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="White" />
+                                <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#CCFFFFFF" />
+                            </Button.Resources>
+                        </Button>
+                        <TextBox PlaceholderText="Tinted text box" PlaceholderForeground="#995D4037">
+                            <TextBox.Resources>
+                                <SolidColorBrush x:Key="TextControlBackground" Color="#FFFFF8E1" />
+                                <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#FFFFF8E1" />
+                                <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#FFFFF8E1" />
+                                <SolidColorBrush x:Key="TextControlForeground" Color="#FF5D4037" />
+                                <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#FF5D4037" />
+                                <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#FF5D4037" />
+                                <SolidColorBrush x:Key="TextControlBorderBrush" Color="#FFF39C12" />
+                                <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#FFF39C12" />
+                            </TextBox.Resources>
+                        </TextBox>
+                        <TextBlock Text="A text block with its own Foreground" Foreground="#FF2980B9" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="Named styles (Styles.xaml)" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock Text="Written once in Styles.xaml, used by any page: Style=&quot;{StaticResource PillButton}&quot;."
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Button Content="Pill button" Style="{StaticResource PillButton}" />
+                        <Button Content="Pill accent" Style="{StaticResource PillAccentButton}" />
+                        <Button Content="Outline" Style="{StaticResource OutlineButton}" />
+                    </StackPanel>
+                    <TextBlock Text="Brand text: a light and a dark variant (ThemeDictionaries)" Style="{StaticResource BrandText}" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

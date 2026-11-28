@@ -1,0 +1,115 @@
+﻿<Page
+    x:Class="CollectionsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid Padding="36,24" RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <TextBlock Text="Collections" Style="{StaticResource TitleTextBlockStyle}" />
+        <TextBlock x:Name="Status" Grid.Row="1" Text="Pick a tab, a folder, a color or a slide."
+                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+
+        <TabView Grid.Row="2" IsAddTabButtonVisible="False" TabWidthMode="SizeToContent"
+                 SelectionChanged="Tabs_SelectionChanged">
+            <!-- Folders: TreeView declared in XAML, path shown in a BreadcrumbBar -->
+            <TabViewItem Header="Folders" IsClosable="False">
+                <TabViewItem.IconSource>
+                    <SymbolIconSource Symbol="Folder" />
+                </TabViewItem.IconSource>
+                <Grid Padding="0,16" RowSpacing="12">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <BreadcrumbBar x:Name="FolderPath" />
+                    <TreeView AutomationProperties.AutomationId="Folders" Grid.Row="1" ItemInvoked="Folders_ItemInvoked">
+                        <TreeView.RootNodes>
+                            <TreeViewNode Content="Documents" IsExpanded="True">
+                                <TreeViewNode.Children>
+                                    <TreeViewNode Content="Invoices">
+                                        <TreeViewNode.Children>
+                                            <TreeViewNode Content="2025" />
+                                            <TreeViewNode Content="2026" />
+                                        </TreeViewNode.Children>
+                                    </TreeViewNode>
+                                    <TreeViewNode Content="Contracts" />
+                                    <TreeViewNode Content="Reports" />
+                                </TreeViewNode.Children>
+                            </TreeViewNode>
+                            <TreeViewNode Content="Pictures">
+                                <TreeViewNode.Children>
+                                    <TreeViewNode Content="Holidays" />
+                                    <TreeViewNode Content="Screenshots" />
+                                </TreeViewNode.Children>
+                            </TreeViewNode>
+                            <TreeViewNode Content="Music" />
+                        </TreeView.RootNodes>
+                    </TreeView>
+                </Grid>
+            </TabViewItem>
+
+            <!-- Colors: a GridView of swatches -->
+            <TabViewItem Header="Colors" IsClosable="False">
+                <TabViewItem.IconSource>
+                    <SymbolIconSource Symbol="FontColor" />
+                </TabViewItem.IconSource>
+                <GridView x:Name="Swatches" Padding="0,16" SelectionMode="Single"
+                          SelectionChanged="Swatches_SelectionChanged">
+                    <Border Width="120" Height="80" CornerRadius="6" Background="#E81123" Tag="Red"><TextBlock Text="Red" Margin="8" Foreground="White" /></Border>
+                    <Border Width="120" Height="80" CornerRadius="6" Background="#F7630C" Tag="Orange"><TextBlock Text="Orange" Margin="8" Foreground="White" /></Border>
+                    <Border Width="120" Height="80" CornerRadius="6" Background="#FFB900" Tag="Yellow"><TextBlock Text="Yellow" Margin="8" /></Border>
+                    <Border Width="120" Height="80" CornerRadius="6" Background="#16C60C" Tag="Green"><TextBlock Text="Green" Margin="8" Foreground="White" /></Border>
+                    <Border Width="120" Height="80" CornerRadius="6" Background="#0078D4" Tag="Blue"><TextBlock Text="Blue" Margin="8" Foreground="White" /></Border>
+                    <Border Width="120" Height="80" CornerRadius="6" Background="#886CE4" Tag="Purple"><TextBlock Text="Purple" Margin="8" Foreground="White" /></Border>
+                    <Border Width="120" Height="80" CornerRadius="6" Background="#E3008C" Tag="Pink"><TextBlock Text="Pink" Margin="8" Foreground="White" /></Border>
+                    <Border Width="120" Height="80" CornerRadius="6" Background="#767676" Tag="Gray"><TextBlock Text="Gray" Margin="8" Foreground="White" /></Border>
+                </GridView>
+            </TabViewItem>
+
+            <!-- Slides: FlipView, the PipsPager follows it by ElementName binding -->
+            <TabViewItem Header="Slides" IsClosable="False">
+                <TabViewItem.IconSource>
+                    <SymbolIconSource Symbol="Slideshow" />
+                </TabViewItem.IconSource>
+                <StackPanel Padding="0,16" Spacing="12" HorizontalAlignment="Left">
+                    <FlipView x:Name="Flip" Width="560" Height="300" CornerRadius="8"
+                              SelectionChanged="Flip_SelectionChanged">
+                        <Grid Background="#0078D4">
+                            <TextBlock Text="Native controls" Foreground="White" FontSize="32" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                        <Grid Background="#886CE4">
+                            <TextBlock Text="Written in XAML" Foreground="White" FontSize="32" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                        <Grid Background="#16C60C">
+                            <TextBlock Text="Driven by Delphi" Foreground="White" FontSize="32" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                        <Grid Background="#F7630C">
+                            <TextBlock Text="No code generated" Foreground="White" FontSize="32" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                    </FlipView>
+                    <PipsPager NumberOfPages="4" HorizontalAlignment="Center"
+                               SelectedPageIndex="{Binding SelectedIndex, ElementName=Flip, Mode=TwoWay}" />
+                </StackPanel>
+            </TabViewItem>
+
+            <!-- Calendar -->
+            <TabViewItem Header="Calendar" IsClosable="False">
+                <TabViewItem.IconSource>
+                    <SymbolIconSource Symbol="Calendar" />
+                </TabViewItem.IconSource>
+                <StackPanel Padding="0,16" Spacing="12">
+                    <CalendarView x:Name="Calendar" SelectionMode="Multiple" HorizontalAlignment="Left"
+                                  SelectedDatesChanged="Calendar_SelectedDatesChanged" />
+                    <Expander Header="What is this?" IsExpanded="False">
+                        <TextBlock TextWrapping="Wrap" MaxWidth="480"
+                                   Text="CalendarView, Expander and the other controls here are WinUI 3 controls, created from XAML at run time. Delphi only reads their events." />
+                    </Expander>
+                </StackPanel>
+            </TabViewItem>
+        </TabView>
+    </Grid>
+</Page>

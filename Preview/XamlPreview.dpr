@@ -1,0 +1,95 @@
+﻿{ This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+  If a copy of the MPL was not distributed with this file, You can obtain one at
+  https://mozilla.org/MPL/2.0/.  Copyright (c) 2026 WinUI for Delphi contributors. }
+
+program XamlPreview;
+
+// Aperçu XAML en direct : XamlPreview.exe [fichier.xaml]
+// Rendu par WinUI 3 (Windows App SDK 1.8), rechargé à chaque enregistrement.
+
+{$APPTYPE GUI}
+
+uses
+  Winapi.Windows,
+  System.SysUtils,
+  WinUI.Interop,
+  WinUI.Xaml.Lang in '..\Source\Xaml\WinUI.Xaml.Lang.pas',
+  WinUI.Xaml.Types in '..\Source\Xaml\WinUI.Xaml.Types.pas',
+  WinUI.Xaml.Ipc in '..\Source\Xaml\WinUI.Xaml.Ipc.pas',
+  WinUI.Xaml.Loader in '..\Source\Xaml\WinUI.Xaml.Loader.pas',
+  WinUI.Xaml.Native in '..\Source\Xaml\WinUI.Xaml.Native.pas',
+  WinUI.Xaml.Binding in '..\Source\Xaml\WinUI.Xaml.Binding.pas',
+  WinUI.Xaml.DesignData in '..\Source\Xaml\WinUI.Xaml.DesignData.pas',
+  WinUI.Xaml.CodeGen in '..\Source\Xaml\WinUI.Xaml.CodeGen.pas',
+  WinUI.Xaml.Runtime in '..\Source\Xaml\WinUI.Xaml.Runtime.pas',
+  // extensions (Source\Extensible) : balises du kit développées dans l'aperçu
+  WinUI.Ext.ComboTags in '..\Source\Extensible\WinUI.Ext.ComboTags.pas',
+  WinUI.Ext.PickerTags in '..\Source\Extensible\WinUI.Ext.PickerTags.pas',
+  WinUI.Ext.DataGridTags in '..\Source\Extensible\WinUI.Ext.DataGridTags.pas',
+  PreviewInspector in 'PreviewInspector.pas',
+  PreviewPalette in 'PreviewPalette.pas',
+  PreviewUi in 'PreviewUi.pas',
+  PreviewEditor in 'PreviewEditor.pas',
+  PreviewDictionaries in 'PreviewDictionaries.pas',
+  PreviewDesign in 'PreviewDesign.pas',
+  PreviewIpc in 'PreviewIpc.pas',
+  PreviewWindow in 'PreviewWindow.pas';
+
+// Arguments : [fichier.xaml] [--host <HWND>] (mode incrusté dans RAD Studio)
+//             [--lang EN|FR|DE|JA] (langue de l'IDE ; sinon celle de RAD Studio ou de Windows)
+//             [--test] (accepte les commandes WM_COPYDATA des tests automatisés)
+var
+  XamlArg: string;
+  HostArg: HWND;
+
+procedure ParseArgs;
+begin
+  XamlArg := '';
+  HostArg := 0;
+  XamlLanguage := XamlIdeLanguage;
+  var I := 1;
+  while I <= ParamCount do
+  begin
+    if SameText(ParamStr(I), '--host') and (I < ParamCount) then
+    begin
+      HostArg := HWND(StrToInt64Def(ParamStr(I + 1), 0));
+      Inc(I);
+    end
+    else if SameText(ParamStr(I), '--test') then
+      GTestMode := True
+    else if SameText(ParamStr(I), '--lang') and (I < ParamCount) then
+    begin
+      var Lang: TXamlLanguage;
+      if XamlLanguageFromCode(ParamStr(I + 1), Lang) then
+        XamlLanguage := Lang;
+      Inc(I);
+    end
+    else
+      XamlArg := ParamStr(I);
+    Inc(I);
+  end;
+end;
+
+begin
+  ParseArgs;
+  WUIBootstrapInitialize;
+  try
+    WUIRunXamlApplication(
+      procedure
+      begin
+        WUIMergeXamlControlsResources;
+        try
+          Preview := TPreviewWindow.Create(XamlArg, HostArg);
+        except
+          on E: Exception do
+          begin
+            MessageBox(0, PChar(E.Message + sLineBreak + WUIRestrictedErrorText),
+              PChar(XT(sPreviewTitle)), MB_OK or MB_ICONERROR);
+            PostQuitMessage(1);
+          end;
+        end;
+      end);
+  finally
+    WUIBootstrapShutdown;
+  end;
+end.

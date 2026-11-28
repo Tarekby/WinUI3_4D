@@ -1,0 +1,92 @@
+﻿{ This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+  If a copy of the MPL was not distributed with this file, You can obtain one at
+  https://mozilla.org/MPL/2.0/.  Copyright (c) 2026 WinUI for Delphi contributors. }
+
+package WinUIForDelphiR;
+
+{$R '..\IDE\WinUIForDelphiPlatforms.res'}   // plateformes pour la palette (Win32, Win64)
+
+{$ALIGN 8}
+{$ASSERTIONS ON}
+{$BOOLEVAL OFF}
+{$DEBUGINFO OFF}
+{$EXTENDEDSYNTAX ON}
+{$IMPORTEDDATA ON}
+{$IOCHECKS ON}
+{$LOCALSYMBOLS OFF}
+{$LONGSTRINGS ON}
+{$OPENSTRINGS ON}
+{$OPTIMIZATION ON}
+{$OVERFLOWCHECKS OFF}
+{$RANGECHECKS OFF}
+{$REFERENCEINFO OFF}
+{$SAFEDIVIDE OFF}
+{$STACKFRAMES OFF}
+{$TYPEDADDRESS OFF}
+{$VARSTRINGCHECKS ON}
+{$WRITEABLECONST OFF}
+{$MINENUMSIZE 1}
+{$IMAGEBASE $400000}
+{$DESCRIPTION 'WinUI for Delphi 0.9 - native WinUI 3 for Delphi (runtime)'}
+{$RUNONLY}
+{$IMPLICITBUILD OFF}
+
+requires
+  rtl,
+  vcl,
+  vclimg,
+  vclwinx,
+  bindengine,
+  bindcomp,
+  bindcompvcl,
+  bindcompdbx,
+  dbrtl,
+  winuirtl;
+
+contains
+  WinUI.Interop in '..\Source\Core\WinUI.Interop.pas',
+  WinUI.Motion in '..\Source\Core\WinUI.Motion.pas',
+  WinUI.Windowing in '..\Source\Core\WinUI.Windowing.pas',
+  WinUI.DataTransfer in '..\Source\Core\WinUI.DataTransfer.pas',
+  WinUI.Dialogs in '..\Source\Core\WinUI.Dialogs.pas',
+  WinUI.StyleTokens in '..\Source\Core\WinUI.StyleTokens.pas',
+  WinUI.StyleManager in '..\Source\Core\WinUI.StyleManager.pas',
+  WinUI.Menus in '..\Source\Designer\WinUI.Menus.pas',
+  WinUI.MenuEntries in '..\Source\Designer\WinUI.MenuEntries.pas',
+  WinUI.MenuBar in '..\Source\Designer\WinUI.MenuBar.pas',
+  WinUI.Controls in '..\Source\Designer\WinUI.Controls.pas',
+  WinUI.Navigation in '..\Source\Designer\WinUI.Navigation.pas',
+  WinUI.Tabs in '..\Source\Designer\WinUI.Tabs.pas',
+  WinUI.Lists in '..\Source\Designer\WinUI.Lists.pas',
+  WinUI.Inputs in '..\Source\Designer\WinUI.Inputs.pas',
+  WinUI.Extras in '..\Source\Designer\WinUI.Extras.pas',
+  WinUI.Advanced in '..\Source\Designer\WinUI.Advanced.pas',
+  WinUI.WebView in '..\Source\Designer\WinUI.WebView.pas',
+  WinUI.Commands in '..\Source\Designer\WinUI.Commands.pas',
+  WinUI.Bind in '..\Source\Designer\WinUI.Bind.pas',
+  WinUI.Forms in '..\Source\Designer\WinUI.Forms.pas',
+  WinUI.Pages in '..\Source\Designer\WinUI.Pages.pas',
+  WinUI.Host in '..\Source\Designer\WinUI.Host.pas',
+  WinUI.App in '..\Source\Designer\WinUI.App.pas',
+  WinUI.Layout in '..\Source\Designer\WinUI.Layout.pas',
+  WinUI.Display in '..\Source\Designer\WinUI.Display.pas',
+  WinUI.Media in '..\Source\Designer\WinUI.Media.pas',
+  WinUI.Paging in '..\Source\Designer\WinUI.Paging.pas',
+  WinUI.ItemsView in '..\Source\Designer\WinUI.ItemsView.pas',
+  WinUI.Pickers in '..\Source\Designer\WinUI.Pickers.pas',
+  WinUI.Styles in '..\Source\Designer\WinUI.Styles.pas',
+  WinUI.VclStyles in '..\Source\Designer\WinUI.VclStyles.pas',
+  WinUI.AI in '..\Source\Designer\WinUI.AI.pas',
+  WinUI.DataBinder in '..\Source\Designer\WinUI.DataBinder.pas',
+  WinUI.Xaml.Lang in '..\Source\Xaml\WinUI.Xaml.Lang.pas',
+  WinUI.Ext.ComboXaml in '..\Source\Extensible\WinUI.Ext.ComboXaml.pas',
+  WinUI.Ext.Combos in '..\Source\Extensible\WinUI.Ext.Combos.pas',
+  WinUI.Ext.ComboControls in '..\Source\Extensible\WinUI.Ext.ComboControls.pas',
+  WinUI.Ext.PickerXaml in '..\Source\Extensible\WinUI.Ext.PickerXaml.pas',
+  WinUI.Ext.Pickers in '..\Source\Extensible\WinUI.Ext.Pickers.pas',
+  WinUI.Ext.PickerControls in '..\Source\Extensible\WinUI.Ext.PickerControls.pas',
+  WinUI.Ext.ComboBind in '..\Source\Extensible\WinUI.Ext.ComboBind.pas',
+  WinUI.Ext.DataGrid in '..\Source\Extensible\WinUI.Ext.DataGrid.pas',
+  WinUI.Ext.DataGridBind in '..\Source\Extensible\WinUI.Ext.DataGridBind.pas';
+
+end.

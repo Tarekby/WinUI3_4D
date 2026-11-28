@@ -1,0 +1,63 @@
+﻿{ This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+  If a copy of the MPL was not distributed with this file, You can obtain one at
+  https://mozilla.org/MPL/2.0/.  Copyright (c) 2026 WinUI for Delphi contributors. }
+
+package WinUIForDelphiD;
+
+{$R '..\IDE\WinUIForDelphiPlatforms.res'}   // plateformes pour la palette (Win32, Win64)
+
+{$R '..\IDE\WinUIForDelphiIcons.dcr'}
+{$ALIGN 8}
+{$ASSERTIONS ON}
+{$BOOLEVAL OFF}
+{$DEBUGINFO OFF}
+{$EXTENDEDSYNTAX ON}
+{$IMPORTEDDATA ON}
+{$IOCHECKS ON}
+{$LOCALSYMBOLS OFF}
+{$LONGSTRINGS ON}
+{$OPENSTRINGS ON}
+{$OPTIMIZATION ON}
+{$OVERFLOWCHECKS OFF}
+{$RANGECHECKS OFF}
+{$REFERENCEINFO OFF}
+{$SAFEDIVIDE OFF}
+{$STACKFRAMES OFF}
+{$TYPEDADDRESS OFF}
+{$VARSTRINGCHECKS ON}
+{$WRITEABLECONST OFF}
+{$MINENUMSIZE 1}
+{$IMAGEBASE $400000}
+{$DESCRIPTION 'WinUI for Delphi 0.9 - designer, XAML editor and preview'}
+{$DESIGNONLY}
+{$IMPLICITBUILD OFF}
+
+requires
+  rtl,
+  vcl,
+  vclimg,
+  vcledge,
+  designide,
+  bindcomp,
+  WinUIForDelphiR;
+
+contains
+  WinUI.Reg in '..\IDE\WinUI.Reg.pas',
+  WinUI.StyleEditor in '..\IDE\WinUI.StyleEditor.pas',
+  WinUI.Xaml.IDE in '..\IDE\WinUI.Xaml.IDE.pas' {XamlPreviewFrame: TFrame},
+  WinUI.Xaml.IDE.Code in '..\IDE\WinUI.Xaml.IDE.Code.pas',
+  WinUI.Xaml.IDE.Insight in '..\IDE\WinUI.Xaml.IDE.Insight.pas',
+  WinUI.Xaml.IDE.Keys in '..\IDE\WinUI.Xaml.IDE.Keys.pas',
+  WinUI.Xaml.IDE.Design in '..\IDE\WinUI.Xaml.IDE.Design.pas',
+  WinUI.Xaml.IDE.Editor in '..\IDE\WinUI.Xaml.IDE.Editor.pas',
+  WinUI.Xaml.IDE.Buffer in '..\IDE\WinUI.Xaml.IDE.Buffer.pas',
+  WinUI.Xaml.IDE.Outline in '..\IDE\WinUI.Xaml.IDE.Outline.pas',
+  WinUI.Xaml.Ipc in '..\Source\Xaml\WinUI.Xaml.Ipc.pas',
+  WinUI.Xaml.Loader in '..\Source\Xaml\WinUI.Xaml.Loader.pas',
+  WinUI.Xaml.CodeGen in '..\Source\Xaml\WinUI.Xaml.CodeGen.pas',
+  WinUI.Ext.ComboTags in '..\Source\Extensible\WinUI.Ext.ComboTags.pas',
+  WinUI.Ext.PickerTags in '..\Source\Extensible\WinUI.Ext.PickerTags.pas',
+  WinUI.Ext.DataGridTags in '..\Source\Extensible\WinUI.Ext.DataGridTags.pas',
+  WinUI.Ext.Reg in '..\Source\Extensible\WinUI.Ext.Reg.pas';
+
+end.

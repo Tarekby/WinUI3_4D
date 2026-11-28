@@ -1,0 +1,4 @@
+// Manifest (common controls v6, per-monitor DPI) and the XAML of the pages
+1 24 "VclPages.manifest"
+PeoplePage RCDATA "PeoplePage.xaml"
+PersonPage RCDATA "PersonPage.xaml"

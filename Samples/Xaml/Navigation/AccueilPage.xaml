@@ -1,0 +1,14 @@
+﻿<Page
+    x:Class="AccueilPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <StackPanel Padding="36,24" Spacing="12">
+        <TextBlock Text="Accueil" Style="{StaticResource TitleTextBlockStyle}" x:Name="test2" />
+        <TextBlock TextWrapping="Wrap"
+                   Text="Chaque page est un fichier XAML avec son code-behind Delphi. La navigation est celle du Frame WinUI : pile arrière, transitions, cache." x:Name="txtbTest" />
+        <TextBlock x:Name="Visites" Style="{StaticResource CaptionTextBlockStyle}" />
+        <Button x:Name="btnContacts" Content="Voir les contacts" Style="{StaticResource AccentButtonStyle}"
+                Click="btnContacts_Click" />
+    </StackPanel>
+</Page>

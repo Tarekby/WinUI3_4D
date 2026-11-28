@@ -1,0 +1,108 @@
+﻿<Page
+    x:Class="ExtensionsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:wui="using:WinUIForDelphi"
+    NavigationCacheMode="Required">
+
+    <!-- Components of Source\Extensible (unit WinUI.Ext.XamlCombos in Showcase.dpr):
+         an attached property on a native ComboBox, and a tag of the kit expanded into
+         native XAML when the page is loaded -->
+    <ScrollViewer>
+        <StackPanel Padding="36,24" Spacing="16" MaxWidth="900" HorizontalAlignment="Left">
+            <TextBlock Text="Extensions" Style="{StaticResource TitleTextBlockStyle}" />
+            <TextBlock Text="Components written as extensions of the kit, without touching its units: they are also models for your own."
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="ComboBox with a clear button" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock Text="wui:ComboBox.ClearButton=&quot;True&quot; on a native ComboBox. Delete or Backspace also clears it."
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    <ComboBox x:Name="cbCountry" wui:ComboBox.ClearButton="True" Header="Country"
+                              PlaceholderText="Choose a country" Width="300" SelectedIndex="2"
+                              SelectionChanged="cbCountry_SelectionChanged">
+                        <x:String>Belgium</x:String>
+                        <x:String>Canada</x:String>
+                        <x:String>France</x:String>
+                        <x:String>Germany</x:String>
+                        <x:String>Japan</x:String>
+                    </ComboBox>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="Multi-select ComboBox" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock Text="&lt;wui:MultiComboBox&gt;: the choices as chips, +N when they do not fit, a search in the list from 10 items. Field of the page: TXamlMultiComboBox."
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    <wui:MultiComboBox x:Name="mcbTags" Header="Tags" PlaceholderText="Choose tags"
+                                       Items="Urgent;Important;Later;Personal;Work;Travel" Width="320" />
+                    <wui:MultiComboBox x:Name="mcbCities" Header="Cities" PlaceholderText="Choose cities" Width="560">
+                        <x:String>Amsterdam</x:String>
+                        <x:String>Athens</x:String>
+                        <x:String>Berlin</x:String>
+                        <x:String>Brussels</x:String>
+                        <x:String>Dublin</x:String>
+                        <x:String>Lisbon</x:String>
+                        <x:String>London</x:String>
+                        <x:String>Madrid</x:String>
+                        <x:String>Paris</x:String>
+                        <x:String>Prague</x:String>
+                        <x:String>Rome</x:String>
+                        <x:String>Vienna</x:String>
+                    </wui:MultiComboBox>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="Select all tags" Click="SelectAll_Click" />
+                        <Button Content="Clear everything" Click="ClearAll_Click" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <TextBlock x:Name="txtResult" Text="Result:" TextWrapping="Wrap" />
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="Binding" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock Text="Text=&quot;{Binding Tags, Mode=TwoWay}&quot;: the choices follow a text property of the view model (&quot;Urgent;Work&quot;), both ways. Choose tags, or type in the box."
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    <wui:MultiComboBox Header="Tags (bound)" PlaceholderText="Choose tags"
+                                       Items="Urgent;Important;Later;Personal;Work;Travel"
+                                       Text="{Binding Tags, Mode=TwoWay}" Width="320" />
+                    <TextBox Header="Tags property of the view model"
+                             Text="{Binding Tags, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             Width="320" HorizontalAlignment="Left" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="Lookup and date range" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock Text="&lt;wui:LookupComboBox&gt;: several columns, a key distinct from the displayed text (KeyValue=&quot;{Binding Country, Mode=TwoWay}&quot;); type in the closed box to search. &lt;wui:DateRangePicker&gt;: the first day, then the last one, in a native CalendarView; StartDate and EndDate bound to TDateTime properties."
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    <wui:LookupComboBox x:Name="lcbCountry" Header="Country" PlaceholderText="Type to search"
+                                        ColumnTitles="Country;Capital;Code" KeyValue="{Binding Country, Mode=TwoWay}" Width="360">
+                        <x:String>US=United States;Washington;US</x:String>
+                        <x:String>CA=Canada;Ottawa;CA</x:String>
+                        <x:String>BR=Brazil;Brasilia;BR</x:String>
+                        <x:String>GB=United Kingdom;London;GB</x:String>
+                        <x:String>FR=France;Paris;FR</x:String>
+                        <x:String>DE=Germany;Berlin;DE</x:String>
+                        <x:String>IT=Italy;Rome;IT</x:String>
+                        <x:String>ES=Spain;Madrid;ES</x:String>
+                        <x:String>JP=Japan;Tokyo;JP</x:String>
+                        <x:String>IN=India;New Delhi;IN</x:String>
+                        <x:String>AU=Australia;Canberra;AU</x:String>
+                        <x:String>MA=Morocco;Rabat;MA</x:String>
+                    </wui:LookupComboBox>
+                    <wui:DateRangePicker x:Name="drpStay" Header="Stay" PlaceholderText="Choose your dates"
+                                         StartDate="{Binding StayFrom, Mode=TwoWay}" EndDate="{Binding StayTo, Mode=TwoWay}"
+                                         Width="360" />
+                    <TextBlock Text="{Binding Summary}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               TextWrapping="Wrap" />
+                    <Button Content="Next week (set by the view model)" Click="NextWeek_Click" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

@@ -1,0 +1,89 @@
+﻿<Window
+    x:Class="ProfilWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:wx="using:WinUI.Xaml"
+    xmlns:local="using:ProfilWindow"
+    mc:Ignorable="d"
+    d:DataContext="{d:DesignData Source=ProfilWindow.design.json}"
+    Title="Profil (MVVM)">
+
+    <Window.SystemBackdrop>
+        <MicaBackdrop />
+    </Window.SystemBackdrop>
+
+    <Grid Padding="32" ColumnSpacing="32">
+        <!-- Convertisseurs : ceux de WinUI for Delphi (wx:) et un convertisseur Delphi de l'application (local:) -->
+        <Grid.Resources>
+            <wx:Not x:Key="Not" />
+            <wx:BoolToVisibility x:Key="BoolToVisibility" />
+            <wx:NullToVisibility x:Key="NullToVisibility" />
+            <wx:Format x:Key="Format" />
+            <local:CategorieAge x:Key="CategorieAge" />
+        </Grid.Resources>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="360" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Saisie : liaisons dans les deux sens -->
+        <StackPanel Spacing="12">
+            <TextBlock Text="{Binding NomComplet}" Style="{StaticResource TitleTextBlockStyle}" />
+            <!-- Validation : récapitulatif, puis le message de chaque champ dans sa Description -->
+            <InfoBar Severity="Error" Title="À corriger" IsClosable="False"
+                     IsOpen="{Binding HasErrors}" Message="{Binding ErrorSummary}" />
+            <ProgressBar Width="200" Value="50"/>
+            <TextBox Header="Prénom" Text="{Binding Prenom, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                     Description="{Binding PrenomError}" Width="374" Height="62" />
+            <TextBox Header="Nom" Text="{Binding Nom, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                     Description="{Binding NomError}" />
+            <TextBox Header="E-mail" PlaceholderText="facultatif"
+                     Text="{Binding Email, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                     Description="{Binding EmailError}" />
+            <Slider Header="Âge" Minimum="0" Maximum="120" Value="{Binding Age, Mode=TwoWay}" Width="196" />
+            <TextBlock>
+                <Run Text="{Binding Age, Converter={StaticResource Format}, ConverterParameter='Âge : %d ans'}" />
+                <Run Text="{Binding Age, Converter={StaticResource CategorieAge}}"
+                     Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </TextBlock>
+            <ToggleSwitch Header="Abonné à la lettre" IsOn="{Binding Abonne, Mode=TwoWay}" />
+            <!-- Not dans les deux sens : cocher ici désabonne -->
+            <CheckBox Content="Ne pas recevoir la lettre" IsChecked="{Binding Abonne, Mode=TwoWay, Converter={StaticResource Not}}" />
+            <TextBlock Text="Merci de votre abonnement !"
+                       Visibility="{Binding Abonne, Converter={StaticResource BoolToVisibility}}" />
+            <TextBlock Text="{Binding Etat}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Content="Ajouter aux contacts" Command="{Binding Ajouter}" Style="{StaticResource AccentButtonStyle}" />
+                <Button Content="Vider" Command="{Binding Vider}" />
+            </StackPanel>
+        </StackPanel>
+
+        <!-- Liste observable, sélection liée -->
+        <Grid Grid.Column="1" RowSpacing="12">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <TextBlock Text="{Binding Resume}" Style="{StaticResource SubtitleTextBlockStyle}" />
+            <ListView Grid.Row="1" ItemsSource="{Binding Contacts}" SelectedItem="{Binding Selection, Mode=TwoWay}">
+                <ListView.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Padding="0,6">
+                            <TextBlock Text="{Binding Nom}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock Text="{Binding Email}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+            <StackPanel Grid.Row="2">
+                <TextBlock Text="{Binding Selection.Email}"
+                           Visibility="{Binding Selection, Converter={StaticResource NullToVisibility}}" />
+                <TextBlock Text="Aucun contact sélectionné" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           Visibility="{Binding Selection, Converter={StaticResource NullToVisibility}, ConverterParameter=Invert}" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

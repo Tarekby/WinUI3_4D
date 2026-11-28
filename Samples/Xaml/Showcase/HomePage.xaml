@@ -1,0 +1,119 @@
+﻿<Page
+    x:Class="HomePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:wx="using:WinUI.Xaml"
+    xmlns:local="using:AppModel">
+
+    <Page.Resources>
+        <wx:Format x:Key="Format" />
+        <local:Money x:Key="Money" />
+        <!-- Card look shared by the figures below -->
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="20,16" />
+        </Style>
+    </Page.Resources>
+
+    <ScrollViewer>
+        <StackPanel Padding="36,24" Spacing="20" MaxWidth="1000" HorizontalAlignment="Left">
+            <StackPanel Spacing="4">
+                <TextBlock Text="Welcome to WinUI for Delphi" Style="{StaticResource TitleLargeTextBlockStyle}" />
+                <TextBlock Text="Native WinUI 3 written in XAML, driven by Delphi code-behind and view models."
+                           Style="{StaticResource BodyTextBlockStyle}"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+
+            <InfoBar x:Name="Intro" Severity="Informational" IsOpen="True" Title="How this app is built"
+                     Message="Every window and page is a .xaml file embedded as a resource. Fields bind by x:Name, events by name, and {Binding} reads Delphi objects. No code is generated." />
+
+            <!-- Figures of the shared customer store, all by {Binding} -->
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Customers" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Text="{Binding Count}" Style="{StaticResource TitleTextBlockStyle}" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="1" Style="{StaticResource Card}">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Active" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Text="{Binding ActiveCount}" Style="{StaticResource TitleTextBlockStyle}" />
+                        <ProgressBar Value="{Binding ActivePercent}" Maximum="100" />
+                        <TextBlock Text="{Binding ActivePercent, Converter={StaticResource Format}, ConverterParameter='%.0f %% of all customers'}"
+                                   Style="{StaticResource CaptionTextBlockStyle}" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="2" Style="{StaticResource Card}">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Total revenue" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Text="{Binding TotalRevenue, Converter={StaticResource Money}}"
+                                   Style="{StaticResource TitleTextBlockStyle}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <TextBlock Text="Explore" Style="{StaticResource SubtitleTextBlockStyle}" />
+            <Grid ColumnSpacing="16" RowSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel Spacing="8">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <FontIcon Glyph="&#xE70F;" FontSize="24" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                            <TextBlock Text="Controls" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Text="Buttons, inputs, pickers and sliders, with Delphi event handlers." TextWrapping="Wrap" />
+                        <Button Content="Open controls" Click="OpenControls_Click" Style="{StaticResource AccentButtonStyle}" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="1" Style="{StaticResource Card}">
+                    <StackPanel Spacing="8">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <FontIcon Glyph="&#xE716;" FontSize="24" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                            <TextBlock Text="Customers (MVVM)" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Text="Two-way bindings, commands, validation, converters and a detail page." TextWrapping="Wrap" />
+                        <Button Content="Open customers" Click="OpenCustomers_Click" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Row="1" Style="{StaticResource Card}">
+                    <StackPanel Spacing="8">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <FontIcon Glyph="&#xE8F1;" FontSize="24" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                            <TextBlock Text="Collections" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Text="TabView, TreeView, GridView, FlipView with PipsPager, calendar." TextWrapping="Wrap" />
+                        <Button Content="Open collections" Click="OpenCollections_Click" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource Card}">
+                    <StackPanel Spacing="8">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <FontIcon Glyph="&#xE8BD;" FontSize="24" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                            <TextBlock Text="Dialogs and menus" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Text="ContentDialog, TeachingTip, flyouts, MenuBar and CommandBar." TextWrapping="Wrap" />
+                        <Button Content="Open dialogs" Click="OpenDialogs_Click" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <HyperlinkButton Content="WinUI 3 documentation" NavigateUri="https://learn.microsoft.com/windows/apps/winui/winui3/" />
+        </StackPanel>
+    </ScrollViewer>
+</Page>

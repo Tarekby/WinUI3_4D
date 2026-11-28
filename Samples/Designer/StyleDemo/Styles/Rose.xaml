@@ -1,0 +1,24 @@
+﻿<!-- Style de démonstration pour TWUIStyleManager : fonds rosés, accent framboise, et
+     contrôles plus arrondis (ControlCornerRadius), ressource ordinaire du style. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:String x:Key="WUIStyleName">Rose</x:String>
+  <Color x:Key="SystemAccentColor">#FFB0124F</Color>
+  <CornerRadius x:Key="ControlCornerRadius">10</CornerRadius>
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <Color x:Key="SolidBackgroundFillColorBase">#FFFBEEF2</Color>
+      <Color x:Key="SolidBackgroundFillColorSecondary">#FFF6E3EA</Color>
+      <Color x:Key="SolidBackgroundFillColorTertiary">#FFFDF5F8</Color>
+      <Color x:Key="SolidBackgroundFillColorQuarternary">#FFFFFAFC</Color>
+      <Color x:Key="TextFillColorPrimary">#FF3A1222</Color>
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Dark">
+      <Color x:Key="SolidBackgroundFillColorBase">#FF24151B</Color>
+      <Color x:Key="SolidBackgroundFillColorSecondary">#FF1E1116</Color>
+      <Color x:Key="SolidBackgroundFillColorTertiary">#FF2C1A21</Color>
+      <Color x:Key="SolidBackgroundFillColorQuarternary">#FF321E26</Color>
+      <Color x:Key="TextFillColorPrimary">#FFF7E4EB</Color>
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

@@ -1,0 +1,45 @@
+﻿<Window
+    x:Class="MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:wui="using:WinUIForDelphi"
+    Title="Orders">
+
+    <Window.SystemBackdrop>
+        <MicaBackdrop />
+    </Window.SystemBackdrop>
+
+    <Grid Padding="24" RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Spacing="4">
+            <TextBlock Text="Orders" Style="{ThemeResource TitleTextBlockStyle}" />
+            <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"
+                       Text="The grid is linked by LiveBindings to the TBindSourceDB of the data module (dmOrders.bsOrders)." />
+        </StackPanel>
+
+        <CommandBar Grid.Row="1" HorizontalAlignment="Left" DefaultLabelPosition="Right">
+            <AppBarButton Icon="Add" Label="Add" Click="btnAdd_Click" />
+            <AppBarButton Icon="Delete" Label="Delete" Click="btnDelete_Click" />
+        </CommandBar>
+
+        <!-- BindSource : TBindSourceDB du data module (« Module.Composant ») ; colonnes :
+             « Champ;Titre;Largeur;Alignement;Total;Genre;ReadOnly » -->
+        <wui:DataGrid x:Name="dgOrders" Grid.Row="2" BindSource="dmOrders.bsOrders"
+                      ReadOnly="False" ColumnFilter="True" ColumnMenu="True" FrozenColumns="1">
+            <x:String>Number;Order;130;;;;ReadOnly</x:String>
+            <x:String>Customer;Customer;220</x:String>
+            <x:String>Channel;Channel;140</x:String>
+            <x:String>Ordered;Date;110;Center</x:String>
+            <x:String>Amount;Amount;130;Right;Sum</x:String>
+            <x:String>Paid;Paid;100;Center;;Check</x:String>
+        </wui:DataGrid>
+
+        <InfoBar x:Name="info" Grid.Row="3" IsOpen="True" IsClosable="False" Severity="Informational" />
+    </Grid>
+</Window>

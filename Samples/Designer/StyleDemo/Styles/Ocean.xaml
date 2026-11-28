@@ -1,0 +1,27 @@
+﻿<!-- Style de démonstration pour TWUIStyleManager : fonds et texte bleu océan, accent
+     bleu canard. Seuls les jetons de couleur Fluent sont redéfinis : le kit en déduit
+     les pinceaux des contrôles. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:String x:Key="WUIStyleName">Ocean</x:String>
+  <Color x:Key="SystemAccentColor">#FF00708A</Color>
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <Color x:Key="SolidBackgroundFillColorBase">#FFE3EEF4</Color>
+      <Color x:Key="SolidBackgroundFillColorSecondary">#FFD8E6EE</Color>
+      <Color x:Key="SolidBackgroundFillColorTertiary">#FFEEF5F9</Color>
+      <Color x:Key="SolidBackgroundFillColorQuarternary">#FFF7FBFD</Color>
+      <Color x:Key="TextFillColorPrimary">#FF0B2A3A</Color>
+      <Color x:Key="TextFillColorSecondary">#FF35556A</Color>
+      <Color x:Key="ControlFillColorDefault">#CCF4FAFD</Color>
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Dark">
+      <Color x:Key="SolidBackgroundFillColorBase">#FF0D1D25</Color>
+      <Color x:Key="SolidBackgroundFillColorSecondary">#FF09161C</Color>
+      <Color x:Key="SolidBackgroundFillColorTertiary">#FF13272F</Color>
+      <Color x:Key="SolidBackgroundFillColorQuarternary">#FF182E37</Color>
+      <Color x:Key="TextFillColorPrimary">#FFE2F1F7</Color>
+      <Color x:Key="TextFillColorSecondary">#FFA8C4D1</Color>
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

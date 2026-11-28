@@ -1,0 +1,2 @@
+WINUI_WV2CORE RCDATA "../../Redist/x64/Microsoft.Web.WebView2.Core.dll"
+WINUI_WV2LOADER RCDATA "../../Redist/x64/WebView2Loader.dll"

@@ -1,0 +1,67 @@
+﻿<Window
+    x:Class="ShellWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="XAML Showcase">
+
+    <Window.SystemBackdrop>
+        <MicaBackdrop />
+    </Window.SystemBackdrop>
+
+    <!-- Shell: native NavigationView, pages shown by the Frame (native navigation).
+         The Back button follows Frame.CanGoBack by binding; the badge shows the
+         number of customers of the shared store (DataContext of the window). -->
+    <NavigationView x:Name="Nav"
+                    Language="en-US"
+                    PaneDisplayMode="Left"
+                    PaneTitle="XAML Showcase"
+                    IsBackEnabled="{Binding CanGoBack, ElementName=ContentFrame}"
+                    SelectionChanged="Nav_SelectionChanged"
+                    ItemInvoked="Nav_ItemInvoked"
+                    BackRequested="Nav_BackRequested"
+                    KeyboardAcceleratorPlacementMode="Hidden"
+                    Loaded="Nav_Loaded">
+        <!-- Esc: back to the normal window from full screen or picture in picture -->
+        <NavigationView.KeyboardAccelerators>
+            <KeyboardAccelerator Key="Escape" Invoked="Escape_Invoked" />
+        </NavigationView.KeyboardAccelerators>
+        <NavigationView.AutoSuggestBox>
+            <AutoSuggestBox AutomationProperties.AutomationId="FindBox" PlaceholderText="Find a customer" QueryIcon="Find"
+                            QuerySubmitted="FindBox_QuerySubmitted" />
+        </NavigationView.AutoSuggestBox>
+        <NavigationView.MenuItems>
+            <NavigationViewItem Content="Home" Tag="HomePage" Icon="Home" />
+            <NavigationViewItemHeader Content="Samples" />
+            <NavigationViewItem Content="Controls" Tag="ControlsPage" Icon="Edit" />
+            <NavigationViewItem Content="Customers" Tag="CustomersPage" Icon="People">
+                <NavigationViewItem.InfoBadge>
+                    <InfoBadge Value="{Binding Count}" />
+                </NavigationViewItem.InfoBadge>
+            </NavigationViewItem>
+            <NavigationViewItem Content="Collections" Tag="CollectionsPage" Icon="Library" />
+            <NavigationViewItem Content="Dialogs and menus" Tag="DialogsPage" Icon="Message" />
+            <NavigationViewItem Content="Styles and colors" Tag="StylesPage">
+                <NavigationViewItem.Icon>
+                    <FontIcon Glyph="&#xE790;" />
+                </NavigationViewItem.Icon>
+            </NavigationViewItem>
+            <NavigationViewItem Content="Motion" Tag="MotionPage" Icon="Play" />
+            <NavigationViewItem Content="Drag and drop" Tag="TransferPage" Icon="Copy" />
+            <NavigationViewItem Content="Data grid" Tag="DataGridPage">
+                <NavigationViewItem.Icon>
+                    <FontIcon Glyph="&#xE80A;" />
+                </NavigationViewItem.Icon>
+            </NavigationViewItem>
+            <NavigationViewItem Content="Extensions" Tag="ExtensionsPage">
+                <NavigationViewItem.Icon>
+                    <FontIcon Glyph="&#xEA86;" />
+                </NavigationViewItem.Icon>
+            </NavigationViewItem>
+        </NavigationView.MenuItems>
+        <NavigationView.FooterMenuItems>
+            <NavigationViewItem Content="About" Tag="About" Icon="Help" SelectsOnInvoked="False" />
+        </NavigationView.FooterMenuItems>
+
+        <Frame x:Name="ContentFrame" Navigated="ContentFrame_Navigated" />
+    </NavigationView>
+</Window>

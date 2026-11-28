@@ -1,0 +1,15 @@
+{
+  "Prenom": "Chloé",
+  "Nom": "Durand",
+  "NomComplet": "Chloé Durand",
+  "Age": 34,
+  "Abonne": true,
+  "Etat": "34 ans, abonné",
+  "Resume": "3 contact(s)",
+  "Contacts": [
+    { "Nom": "Alice Martin", "Email": "alice.martin@example.com" },
+    { "Nom": "Bruno Petit", "Email": "bruno.petit@example.com" },
+    { "Nom": "Camille Roux", "Email": "camille.roux@example.com" }
+  ],
+  "Selection": { "Nom": "Bruno Petit", "Email": "bruno.petit@example.com" }
+}

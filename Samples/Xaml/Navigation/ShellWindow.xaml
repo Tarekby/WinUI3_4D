@@ -1,0 +1,21 @@
+﻿<Window
+    x:Class="ShellWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Navigation (WinUI XAML)">
+
+    <!-- Coquille : NavigationView native, pages affichées par le Frame.
+         Le bouton Retour suit Frame.CanGoBack par liaison, sans code. -->
+    <NavigationView x:Name="Nav"
+                    PaneDisplayMode="Left"
+                    IsBackEnabled="{Binding CanGoBack, ElementName=ContentFrame}"
+                    SelectionChanged="Nav_SelectionChanged"
+                    BackRequested="Nav_BackRequested">
+        <NavigationView.MenuItems>
+            <NavigationViewItem x:Name="ItemAccueil" Content="Accueil" Tag="AccueilPage" Icon="Home" />
+            <NavigationViewItem x:Name="ItemContacts" Content="Contacts" Tag="ContactsPage" Icon="People" />
+        </NavigationView.MenuItems>
+
+        <Frame x:Name="ContentFrame" Navigated="ContentFrame_Navigated" />
+    </NavigationView>
+</Window>

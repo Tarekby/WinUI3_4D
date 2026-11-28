@@ -1,0 +1,46 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="ComboXaml.ComboWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:wui="using:WinUIForDelphi"
+    Title="Extensible ComboBoxes (XAML)">
+
+    <Window.SystemBackdrop>
+        <MicaBackdrop />
+    </Window.SystemBackdrop>
+
+    <StackPanel Padding="24" Spacing="20" MaxWidth="640" HorizontalAlignment="Left">
+        <TextBlock Text="Extensible ComboBoxes in XAML" Style="{StaticResource SubtitleTextBlockStyle}" />
+
+        <!-- vrai ComboBox natif, avec un bouton qui efface la sélection -->
+        <ComboBox x:Name="cbCountry" wui:ComboBox.ClearButton="True" Header="Country (clear button)"
+                  PlaceholderText="Choose a country" Width="300" SelectionChanged="cbCountry_SelectionChanged">
+            <x:String>Belgium</x:String>
+            <x:String>Canada</x:String>
+            <x:String>France</x:String>
+            <x:String>Japan</x:String>
+        </ComboBox>
+
+        <!-- sélection multiple en puces -->
+        <wui:MultiComboBox x:Name="cbTags" Header="Tags (multi-select)" PlaceholderText="Choose tags"
+                           Items="Urgent;Important;Later;Personal;Work;Travel" Width="300" />
+
+        <wui:MultiComboBox x:Name="cbCities" Header="Cities (search from 10 items)" PlaceholderText="Choose cities"
+                           Width="420">
+            <x:String>Amsterdam</x:String>
+            <x:String>Berlin</x:String>
+            <x:String>Brussels</x:String>
+            <x:String>Dublin</x:String>
+            <x:String>Lisbon</x:String>
+            <x:String>London</x:String>
+            <x:String>Madrid</x:String>
+            <x:String>Paris</x:String>
+            <x:String>Prague</x:String>
+            <x:String>Rome</x:String>
+            <x:String>Vienna</x:String>
+        </wui:MultiComboBox>
+
+        <TextBlock x:Name="txtStatus" TextWrapping="Wrap" Text="Ready" />
+    </StackPanel>
+</Window>

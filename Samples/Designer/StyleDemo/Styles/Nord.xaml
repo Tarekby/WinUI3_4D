@@ -1,0 +1,69 @@
+﻿<!-- Style « Nord » généré par graines (TWUIStyleManager.Generate) : accent #5E81AC, teinte #4C566A, intensité 0.22, profondeur 0.70, arrondi 6. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+<x:String x:Key="WUIStyleName">Nord</x:String>
+<x:String x:Key="WUIStyleSeed">accent=5E81AC;tint=4C566A;strength=0.22;depth=0.7;text=0;radius=6;font=</x:String>
+<Color x:Key="SystemAccentColor">#FF5E81AC</Color>
+<CornerRadius x:Key="ControlCornerRadius">6</CornerRadius>
+<CornerRadius x:Key="OverlayCornerRadius">12</CornerRadius>
+<ResourceDictionary.ThemeDictionaries>
+<ResourceDictionary x:Key="Light">
+<Color x:Key="AcrylicBackgroundFillColorBase">#FFE7EAF1</Color>
+<Color x:Key="AcrylicBackgroundFillColorBaseFallback">#FFE1E5ED</Color>
+<Color x:Key="AcrylicBackgroundFillColorDefault">#FFF1F5F8</Color>
+<Color x:Key="AcrylicBackgroundFillColorDefaultFallback">#FFF0F2F4</Color>
+<Color x:Key="AcrylicBackgroundFillColorDefaultInverse">#FF1C222D</Color>
+<Color x:Key="AcrylicBackgroundFillColorDefaultInverseFallback">#FF1C222D</Color>
+<Color x:Key="AcrylicInAppFillColorBase">#FFE7EAF1</Color>
+<Color x:Key="AcrylicInAppFillColorBaseFallback">#FFE1E5ED</Color>
+<Color x:Key="AcrylicInAppFillColorDefault">#FFF1F5F8</Color>
+<Color x:Key="AcrylicInAppFillColorDefaultFallback">#FFF0F2F4</Color>
+<Color x:Key="AcrylicInAppFillColorDefaultInverse">#FF1C222D</Color>
+<Color x:Key="AcrylicInAppFillColorDefaultInverseFallback">#FF1C222D</Color>
+<Color x:Key="CardBackgroundFillColorDefault">#B3F7F8FA</Color>
+<Color x:Key="CardBackgroundFillColorSecondary">#80F4F5F8</Color>
+<Color x:Key="CardStrokeColorDefaultSolid">#FFE7EAEF</Color>
+<Color x:Key="ControlFillColorDisabled">#4DF8F9FA</Color>
+<Color x:Key="ControlFillColorQuarternary">#C2F0F2F6</Color>
+<Color x:Key="ControlFillColorSecondary">#80F8F9FA</Color>
+<Color x:Key="ControlFillColorTertiary">#4DF8F9FA</Color>
+<Color x:Key="LayerFillColorDefault">#80F7F8FA</Color>
+<Color x:Key="LayerOnMicaBaseAltFillColorDefault">#B3F7F8FA</Color>
+<Color x:Key="LayerOnMicaBaseAltFillColorTertiary">#FFF8F9FA</Color>
+<Color x:Key="SolidBackgroundFillColorBase">#FFDEE3EB</Color>
+<Color x:Key="SolidBackgroundFillColorBaseAlt">#FFC1C8D7</Color>
+<Color x:Key="SolidBackgroundFillColorSecondary">#FFD8DEE7</Color>
+<Color x:Key="SolidBackgroundFillColorTertiary">#FFE7EBEE</Color>
+<Color x:Key="SolidBackgroundFillColorTransparent">#00F0F2F6</Color>
+<Color x:Key="SurfaceStrokeColorDefault">#665B6C8F</Color>
+</ResourceDictionary>
+<ResourceDictionary x:Key="Dark">
+<Color x:Key="AcrylicBackgroundFillColorBase">#FF191E27</Color>
+<Color x:Key="AcrylicBackgroundFillColorBaseFallback">#FF161A22</Color>
+<Color x:Key="AcrylicBackgroundFillColorDefault">#FF222936</Color>
+<Color x:Key="AcrylicBackgroundFillColorDefaultFallback">#FF222936</Color>
+<Color x:Key="AcrylicBackgroundFillColorDefaultInverse">#FFFBFCFD</Color>
+<Color x:Key="AcrylicBackgroundFillColorDefaultInverseFallback">#FFF8F9FA</Color>
+<Color x:Key="AcrylicInAppFillColorBase">#FF191E27</Color>
+<Color x:Key="AcrylicInAppFillColorBaseFallback">#FF161A22</Color>
+<Color x:Key="AcrylicInAppFillColorDefault">#FF222936</Color>
+<Color x:Key="AcrylicInAppFillColorDefaultFallback">#FF222936</Color>
+<Color x:Key="AcrylicInAppFillColorDefaultInverse">#FFFBFCFD</Color>
+<Color x:Key="AcrylicInAppFillColorDefaultInverseFallback">#FFF8F9FA</Color>
+<Color x:Key="CardStrokeColorDefaultSolid">#FF161A22</Color>
+<Color x:Key="ControlFillColorInputActive">#B3171C25</Color>
+<Color x:Key="ControlSolidFillColorDefault">#FF364054</Color>
+<Color x:Key="LayerFillColorDefault">#4C2D3647</Color>
+<Color x:Key="LayerOnMicaBaseAltFillColorDefault">#732D3647</Color>
+<Color x:Key="LayerOnMicaBaseAltFillColorTertiary">#FF222936</Color>
+<Color x:Key="SolidBackgroundFillColorBase">#FF191E27</Color>
+<Color x:Key="SolidBackgroundFillColorBaseAlt">#FF08090C</Color>
+<Color x:Key="SolidBackgroundFillColorQuarternary">#FF222936</Color>
+<Color x:Key="SolidBackgroundFillColorQuinary">#FF282F3E</Color>
+<Color x:Key="SolidBackgroundFillColorSecondary">#FF161A22</Color>
+<Color x:Key="SolidBackgroundFillColorSenary">#FF2B3343</Color>
+<Color x:Key="SolidBackgroundFillColorTertiary">#FF1F2531</Color>
+<Color x:Key="SolidBackgroundFillColorTransparent">#00191E27</Color>
+<Color x:Key="SurfaceStrokeColorDefault">#665B6C8F</Color>
+</ResourceDictionary>
+</ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

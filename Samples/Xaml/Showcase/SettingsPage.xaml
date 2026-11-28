@@ -1,0 +1,47 @@
+﻿<Page
+    x:Class="SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    NavigationCacheMode="Required">
+
+    <!-- NavigationCacheMode="Required": the Frame keeps this page, its settings
+         stay as they are from one visit to the next, without code -->
+    <StackPanel Padding="36,24" Spacing="16" MaxWidth="640" HorizontalAlignment="Left">
+        <TextBlock Text="Settings" Style="{StaticResource TitleTextBlockStyle}" />
+
+        <RadioButtons x:Name="Theme" Header="App theme" SelectedIndex="2" SelectionChanged="Theme_SelectionChanged">
+            <x:String>Light</x:String>
+            <x:String>Dark</x:String>
+            <x:String>Use system setting</x:String>
+        </RadioButtons>
+
+        <!-- native AppWindow presenters, set from Delphi (WinUI.Windowing) -->
+        <ToggleSwitch x:Name="OnTop" Header="Always on top" OnContent="On" OffContent="Off" Toggled="OnTop_Toggled" />
+        <RadioButtons x:Name="WindowMode" Header="Window (Esc: back to normal)" SelectedIndex="0"
+                      SelectionChanged="WindowMode_SelectionChanged">
+            <x:String>Normal</x:String>
+            <x:String>Full screen</x:String>
+            <x:String>Picture in picture</x:String>
+        </RadioButtons>
+        <!-- native compact density (DensityStyles/Compact.xaml), for the whole app -->
+        <ToggleSwitch x:Name="Compact" Header="Compact density" OnContent="On" OffContent="Off"
+                      Toggled="Compact_Toggled" />
+
+        <ToggleSwitch Header="Notifications" OnContent="On" OffContent="Off" IsOn="True" />
+        <TextBox Header="Display name" PlaceholderText="Your name" Width="280" HorizontalAlignment="Left" />
+        <ComboBox Header="Start page" SelectedIndex="0" Width="280">
+            <x:String>Home</x:String>
+            <x:String>Customers</x:String>
+            <x:String>Controls</x:String>
+        </ComboBox>
+
+        <Expander Header="About this app" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+            <StackPanel Spacing="8">
+                <TextBlock Text="XAML Showcase 1.0" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock Text="A Delphi application whose user interface is native WinUI 3, written in XAML."
+                           TextWrapping="Wrap" />
+                <Button Content="Open the About window" Click="About_Click" />
+            </StackPanel>
+        </Expander>
+    </StackPanel>
+</Page>

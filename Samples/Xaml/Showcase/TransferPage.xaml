@@ -1,0 +1,74 @@
+<Page
+    x:Class="TransferPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    NavigationCacheMode="Required">
+
+    <!-- Native Windows data transfer, set up from Delphi (WinUI.DataTransfer):
+         WUIEnableDrop, WUIEnableDrag, WUIClipboardSetText / WUIClipboardContent,
+         WUIWatchClipboard -->
+    <ScrollViewer>
+        <StackPanel Padding="36,24" Spacing="16" MaxWidth="900" HorizontalAlignment="Left">
+            <TextBlock Text="Drag, drop and clipboard" Style="{StaticResource TitleTextBlockStyle}" />
+            <TextBlock Text="Native Windows data transfer: files from Explorer, text to and from other applications, the clipboard."
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Style="{StaticResource Card}">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="Drop here" Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <TextBlock Text="WUIEnableDrop: files from Explorer, text from Word, a browser or the card on the right."
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                        <Border x:Name="DropZone" Height="110" CornerRadius="8" BorderThickness="1"
+                                Background="{ThemeResource LayerFillColorDefaultBrush}"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                            <TextBlock Text="Drop files or text here" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </Border>
+                        <TextBlock x:Name="Dropped" Text="Nothing dropped yet." TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="1" Style="{StaticResource Card}">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="Drag from here" Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <TextBlock Text="WUIEnableDrag: drag this card into the drop zone, or into Notepad, Word or a browser."
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                        <Border x:Name="DragMe" Height="110" CornerRadius="8" Background="#FF8E44AD">
+                            <TextBlock Text="Drag me" Foreground="White" FontWeight="SemiBold"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="Clipboard" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBox x:Name="ClipText" Width="400" Text="Copied from WinUI for Delphi" />
+                        <Button AutomationProperties.AutomationId="CopyButton" Click="Copy_Click" Style="{StaticResource AccentButtonStyle}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <SymbolIcon Symbol="Copy" />
+                                <TextBlock Text="Copy" />
+                            </StackPanel>
+                        </Button>
+                        <Button AutomationProperties.AutomationId="PasteButton" Click="Paste_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <SymbolIcon Symbol="Paste" />
+                                <TextBlock Text="Paste" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                    <TextBlock x:Name="ClipInfo" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               Text="WUIWatchClipboard: this line follows the clipboard, whatever the application that copies." />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

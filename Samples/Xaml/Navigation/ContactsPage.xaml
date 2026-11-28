@@ -1,0 +1,16 @@
+﻿<Page
+    x:Class="ContactsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <StackPanel Padding="36,24" Spacing="12">
+        <TextBlock Text="Contacts" Style="{StaticResource TitleTextBlockStyle}" />
+        <TextBlock Text="Cliquez un contact pour ouvrir sa fiche (le nom est passé en paramètre)." />
+        <ListView x:Name="Liste" IsItemClickEnabled="True" SelectionMode="None" ItemClick="Liste_ItemClick">
+            <x:String>Ada Lovelace</x:String>
+            <x:String>Alan Turing</x:String>
+            <x:String>Grace Hopper</x:String>
+            <x:String>Niklaus Wirth</x:String>
+        </ListView>
+    </StackPanel>
+</Page>

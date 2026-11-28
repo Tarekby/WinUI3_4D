@@ -1,0 +1,7 @@
+/* Plateformes des composants pour la palette de l'IDE (pidWin32 | pidWin64 = 3), comme la
+   ressource que MSBuild ajoute aux paquets compil?s depuis un .dproj. Sans elle, l'IDE
+   tient les composants pour Win32 seulement : gris?s quand la plateforme cible est Win64. */
+PLATFORMTARGETS RCDATA
+BEGIN
+  0x0003, 0x0000
+END
