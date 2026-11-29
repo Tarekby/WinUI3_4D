@@ -1794,6 +1794,10 @@ begin
   WUIOnBarTitleIgnored := BarTitleIgnored;
   AddToAboutBox;
   RegisterCustomModule(TWinUIForm, TWUIFormModule);
+  // boîte de dialogue : enregistrée elle aussi, sinon l'IDE conçoit ses fiches comme
+  // des TWinUIForm (classe enregistrée la plus proche) et ne connaît pas ses propriétés
+  // (« La propriété CloseButtonText n'existe pas » à l'ouverture)
+  RegisterCustomModule(TWinUIDialog, TWUIFormModule);
   // page cadre (TFrame) : mêmes règles de palette que la fiche WinUI
   RegisterCustomModule(TWinUIPage, TWUIFormModule);
   // Palette : une page par catégorie de la WinUI 3 Gallery de Microsoft, toutes
