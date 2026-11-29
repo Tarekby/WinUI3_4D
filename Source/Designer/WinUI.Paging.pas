@@ -618,7 +618,13 @@ begin
   if (csLoading in ComponentState) or IsLive then
     Exit;
   if (FSelectedIndex >= 0) and (FSelectedIndex < FPages.Count) then
-    FPages[FSelectedIndex].BringToFront;
+  begin
+    var P := FPages[FSelectedIndex];
+    // seulement si elle n'est pas déjà devant : BringToFront (SetWindowPos sans
+    // SWP_NOACTIVATE) vole le focus de l'inspecteur d'objets
+    if (P.Parent <> nil) and (P.Parent.Controls[P.Parent.ControlCount - 1] <> P) then
+      P.BringToFront;
+  end;
 end;
 
 procedure TWUIFlipView.ShowControl(AControl: Vcl.Controls.TControl);

@@ -80,3 +80,6 @@ __recovery/
 
 # Redistributable DLLs needed by build-packages.bat
 !Redist/**/*.dll
+
+# Généré par build-packages.bat (chemins absolus de la machine)
+IDE/WinUI.Paths.inc

@@ -785,7 +785,10 @@ var
       Exit;
     if IsLive then
       P.Visible := P = Active
-    else if P = Active then
+    // seulement si elle n'est pas déjà devant : BringToFront (SetWindowPos sans
+    // SWP_NOACTIVATE) vole le focus de l'inspecteur d'objets, qui applique Caption
+    // à chaque frappe (une seule lettre acceptée sinon)
+    else if (P = Active) and (Controls[ControlCount - 1] <> P) then
       P.BringToFront;
   end;
 

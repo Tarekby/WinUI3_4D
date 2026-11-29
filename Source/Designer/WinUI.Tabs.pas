@@ -535,7 +535,10 @@ begin
   for var P in FPages do
     if IsLive then
       P.Visible := P = FActivePage
-    else if P = FActivePage then
+    // seulement s'il n'est pas déjà devant : BringToFront (SetWindowPos sans
+    // SWP_NOACTIVATE) vole le focus de l'inspecteur d'objets
+    else if (P = FActivePage) and (P.Parent <> nil) and
+      (P.Parent.Controls[P.Parent.ControlCount - 1] <> P) then
       P.BringToFront;
 end;
 
