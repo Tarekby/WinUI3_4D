@@ -219,6 +219,10 @@ Redist\             amorceur du Windows App SDK et chargeur WebView2 (x86, x64)
 **La version 0.9 est une préversion publique.** Le kit est utilisé et testé tous les jours, avec des tests de non-régression automatisés,
 mais certaines API peuvent encore évoluer avant la 1.0. Retours, signalements de bogues et pull requests sont les bienvenus.
 
+## Contact
+
+Pour toute correction ou suggestion, écrivez-moi à **[byterdf@gmail.com](mailto:byterdf@gmail.com)**.
+
 ## Licence
 
 WinUI for Delphi est publié sous **[Mozilla Public License 2.0](LICENSE)** :

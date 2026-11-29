@@ -219,6 +219,10 @@ Redist\             Windows App SDK bootstrapper and WebView2 loader (x86, x64)
 **Version 0.9 is a public preview.** The kit is used and tested daily, with automated regression tests,
 but some APIs may still change before 1.0. Feedback, bug reports and pull requests are very welcome.
 
+## Contact
+
+For corrections or suggestions, write to me at **[byterdf@gmail.com](mailto:byterdf@gmail.com)**.
+
 ## License
 
 WinUI for Delphi is released under the **[Mozilla Public License 2.0](LICENSE)**:
