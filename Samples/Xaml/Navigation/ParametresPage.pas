@@ -14,6 +14,8 @@ type
 
 implementation
 
+{$R *.xaml.res}
+
 initialization
   XamlRegisterPage(TParametresPage);
 end.

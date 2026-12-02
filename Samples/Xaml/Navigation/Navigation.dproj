@@ -80,7 +80,7 @@
         <DCC_ExeOutput>.\$(Platform)\$(Config)</DCC_ExeOutput>
         <DCC_UnitSearchPath>..\..\..\Source\Core;..\..\..\Source\Designer;..\..\..\Source\Xaml;$(DCC_UnitSearchPath)</DCC_UnitSearchPath>
         <DCC_IncludePath>..\..\..\Source\Xaml;$(DCC_IncludePath)</DCC_IncludePath>
-        <DCC_ResourcePath>..\..\..\Source\Core;..\..\..\Source\Designer;$(DCC_ResourcePath)</DCC_ResourcePath>
+        <DCC_ResourcePath>$(DCC_DcuOutput);..\..\..\Source\Core;..\..\..\Source\Designer;$(DCC_ResourcePath)</DCC_ResourcePath>
         <VerInfo_Locale>1036</VerInfo_Locale>
         <VerInfo_Keys>CompanyName=;FileDescription=;FileVersion=1.0.0.0;InternalName=;LegalCopyright=;LegalTrademarks=;OriginalFilename=;ProductName=;ProductVersion=1.0.0.0;Comments=;CFBundleName=</VerInfo_Keys>
         <DCC_Namespace>System;Xml;Data;Datasnap;Web;Soap;$(DCC_Namespace)</DCC_Namespace>
@@ -159,26 +159,6 @@
         <DelphiCompile Include="$(MainSource)">
             <MainSource>MainSource</MainSource>
         </DelphiCompile>
-        <RcCompile Include="ShellWindow.rc">
-            <DependentUpon>ShellWindow.pas</DependentUpon>
-            <Form>ShellWindow.res</Form>
-        </RcCompile>
-        <RcCompile Include="AccueilPage.rc">
-            <DependentUpon>AccueilPage.pas</DependentUpon>
-            <Form>AccueilPage.res</Form>
-        </RcCompile>
-        <RcCompile Include="ContactsPage.rc">
-            <DependentUpon>ContactsPage.pas</DependentUpon>
-            <Form>ContactsPage.res</Form>
-        </RcCompile>
-        <RcCompile Include="DetailPage.rc">
-            <DependentUpon>DetailPage.pas</DependentUpon>
-            <Form>DetailPage.res</Form>
-        </RcCompile>
-        <RcCompile Include="ParametresPage.rc">
-            <DependentUpon>ParametresPage.pas</DependentUpon>
-            <Form>ParametresPage.res</Form>
-        </RcCompile>
         <DCCReference Include="ShellWindow.pas"/>
         <DCCReference Include="AccueilPage.pas"/>
         <DCCReference Include="ContactsPage.pas"/>

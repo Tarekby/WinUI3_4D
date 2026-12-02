@@ -46,11 +46,14 @@ const
 /// Texte pour un attribut ou un nœud XAML
 function ExtXmlEscape(const S: string): string;
 
-/// Contenu (enfants) de la racine Grid d'un MultiComboBox nommé AName
-function MultiComboContentXaml(const AName, APlaceholder, AHeader: string): string;
+/// Contenu (enfants) de la racine Grid d'un MultiComboBox nommé AName ; AItems : éléments
+/// initiaux de la liste (aperçu sans code)
+function MultiComboContentXaml(const AName, APlaceholder, AHeader: string;
+  const AItems: TArray<string>): string;
 
 /// Élément complet : <Grid x:Name="AName" ANativeAttrs> + contenu
-function MultiComboXaml(const AName, ANativeAttrs, APlaceholder, AHeader: string): string;
+function MultiComboXaml(const AName, ANativeAttrs, APlaceholder, AHeader: string;
+  const AItems: TArray<string>): string;
 
 /// Puce d'un élément choisi (texte + bouton ✕), chargeable seule (espaces de noms inclus).
 /// AHeight : hauteur de la puce (selon la densité, voir ExtChipHeight)
@@ -103,10 +106,16 @@ begin
     AExtra + Format('><FontIcon Glyph="&#xE711;" FontSize="%d"/></Button>', [AGlyphSize]);
 end;
 
-function MultiComboContentXaml(const AName, APlaceholder, AHeader: string): string;
+function MultiComboContentXaml(const AName, APlaceholder, AHeader: string;
+  const AItems: TArray<string>): string;
 var
-  HeaderVis: string;
+  HeaderVis, Items: string;
 begin
+  // éléments écrits dans la ListView : visibles là où aucun code ne la remplit (aperçu
+  // de l'IDE) ; à l'exécution, TWUIMultiComboCore la reconstruit
+  Items := '';
+  for var S in AItems do
+    Items := Items + '<x:String>' + ExtXmlEscape(S) + '</x:String>';
   if AHeader = '' then
     HeaderVis := 'Collapsed'
   else
@@ -132,8 +141,8 @@ begin
     '<StackPanel x:Name="' + AName + MCB_PANEL + '" MinWidth="160" Spacing="4">' +
     '<TextBox x:Name="' + AName + MCB_SEARCH + '" PlaceholderText="' + ExtXmlEscape(XT(sMcbSearch)) + '"' +
     ' Visibility="Collapsed" Margin="4,4,4,0"/>' +
-    '<ListView x:Name="' + AName + MCB_LIST + '" SelectionMode="Multiple" MaxHeight="320"/>' +
-    '</StackPanel></Flyout></Button.Flyout>' +
+    '<ListView x:Name="' + AName + MCB_LIST + '" SelectionMode="Multiple" MaxHeight="320">' + Items +
+    '</ListView></StackPanel></Flyout></Button.Flyout>' +
     // contenu de la zone : texte indicatif ou puces, « +N », effacement, flèche
     '<Grid x:Name="' + AName + MCB_CONTENT + '" Background="Transparent">' +
     '<Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>' +
@@ -153,7 +162,8 @@ begin
     '</Grid></Button>';
 end;
 
-function MultiComboXaml(const AName, ANativeAttrs, APlaceholder, AHeader: string): string;
+function MultiComboXaml(const AName, ANativeAttrs, APlaceholder, AHeader: string;
+  const AItems: TArray<string>): string;
 var
   Attrs: string;
 begin
@@ -162,7 +172,7 @@ begin
   if not Attrs.Contains('HorizontalAlignment=') then
     Attrs := Attrs + ' HorizontalAlignment="Left"';
   Result := '<Grid ' + XMLNS + ' x:Name="' + AName + '"' + Attrs + '>' +
-    MultiComboContentXaml(AName, APlaceholder, AHeader) + '</Grid>';
+    MultiComboContentXaml(AName, APlaceholder, AHeader, AItems) + '</Grid>';
 end;
 
 function MultiComboChipXaml(const AText: string; AHeight: Integer): string;

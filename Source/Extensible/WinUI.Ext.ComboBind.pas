@@ -20,6 +20,9 @@ unit WinUI.Ext.ComboBind;
 // - TWUILookupComboBox (WinUI.Ext.PickerControls) : membre observable KeyValue (la clé
 //   choisie) pour TLinkControlToField ; la liste vient de ListSource, comme
 //   TDBLookupComboBox, pas d'un lien de remplissage.
+// - TWUIComboBoxEx (WinUI.Ext.ComboExControls) : membre observable Text (texte de
+//   l'élément choisi, ou saisi si Editable) pour TLinkControlToField ; les éléments
+//   (ItemsEx : icône, groupe) viennent de la collection ou du code.
 
 interface
 
@@ -27,7 +30,7 @@ implementation
 
 uses
   System.Classes, System.SysUtils, Vcl.Controls, Data.Bind.Components, Data.Bind.Editors,
-  Vcl.Bind.Editors, WinUI.Ext.ComboControls, WinUI.Ext.PickerControls;
+  Vcl.Bind.Editors, WinUI.Ext.ComboControls, WinUI.Ext.PickerControls, WinUI.Ext.ComboExControls;
 
 const
   sDfm = 'DFM';
@@ -198,8 +201,12 @@ initialization
   RegisterListItemValueExpression(TArray<TClass>.Create(TWUIMultiComboBox), 'Text');
   RegisterObservableMember(TArray<TClass>.Create(TWUILookupComboBox), 'KeyValue', sDfm);
   RegisterObservableMemberOptions(TArray<TClass>.Create(TWUILookupComboBox), [moTrack]);
+  RegisterObservableMember(TArray<TClass>.Create(TWUIComboBoxEx), 'Text', sDfm);
+  RegisterObservableMemberOptions(TArray<TClass>.Create(TWUIComboBoxEx), [moTrack]);
 
 finalization
+  UnregisterObservableMember(TArray<TClass>.Create(TWUIComboBoxEx));
+  UnregisterObservableMemberOptions(TArray<TClass>.Create(TWUIComboBoxEx));
   UnregisterObservableMember(TArray<TClass>.Create(TWUILookupComboBox));
   UnregisterObservableMemberOptions(TArray<TClass>.Create(TWUILookupComboBox));
   UnregisterBindEditorFactory([TWUIMultiEditorFactory]);

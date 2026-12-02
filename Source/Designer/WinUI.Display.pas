@@ -138,6 +138,7 @@ function WUIRichTextXaml(ALines: TStrings): string;
 implementation
 
 uses
+  WinUI.Controls.Base,   // expansion inline de TWUIControl.IsLive (sinon H2443)
   System.Math,
   System.Character,
   System.StrUtils,

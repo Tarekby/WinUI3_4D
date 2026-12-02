@@ -5,7 +5,7 @@
 program XamlPreview;
 
 // Aperçu XAML en direct : XamlPreview.exe [fichier.xaml]
-// Rendu par WinUI 3 (Windows App SDK 1.8), rechargé à chaque enregistrement.
+// Rendu par WinUI 3 (Windows App SDK 2), rechargé à chaque enregistrement.
 
 {$APPTYPE GUI}
 
@@ -13,7 +13,8 @@ uses
   Winapi.Windows,
   System.SysUtils,
   WinUI.Interop,
-  WinUI.Xaml.Lang in '..\Source\Xaml\WinUI.Xaml.Lang.pas',
+  WinUI.Xaml.Lang in '..\Source\Core\WinUI.Xaml.Lang.pas',
+  WinUI.CrashReport in '..\Source\Core\WinUI.CrashReport.pas',
   WinUI.Xaml.Types in '..\Source\Xaml\WinUI.Xaml.Types.pas',
   WinUI.Xaml.Ipc in '..\Source\Xaml\WinUI.Xaml.Ipc.pas',
   WinUI.Xaml.Loader in '..\Source\Xaml\WinUI.Xaml.Loader.pas',
@@ -21,15 +22,17 @@ uses
   WinUI.Xaml.Binding in '..\Source\Xaml\WinUI.Xaml.Binding.pas',
   WinUI.Xaml.DesignData in '..\Source\Xaml\WinUI.Xaml.DesignData.pas',
   WinUI.Xaml.CodeGen in '..\Source\Xaml\WinUI.Xaml.CodeGen.pas',
+  WinUI.Xaml.Lint in '..\Source\Xaml\WinUI.Xaml.Lint.pas',
   WinUI.Xaml.Runtime in '..\Source\Xaml\WinUI.Xaml.Runtime.pas',
   // extensions (Source\Extensible) : balises du kit développées dans l'aperçu
   WinUI.Ext.ComboTags in '..\Source\Extensible\WinUI.Ext.ComboTags.pas',
   WinUI.Ext.PickerTags in '..\Source\Extensible\WinUI.Ext.PickerTags.pas',
   WinUI.Ext.DataGridTags in '..\Source\Extensible\WinUI.Ext.DataGridTags.pas',
+  WinUI.Ext.ComboExXaml in '..\Source\Extensible\WinUI.Ext.ComboExXaml.pas',
+  WinUI.Ext.ComboExTags in '..\Source\Extensible\WinUI.Ext.ComboExTags.pas',
   PreviewInspector in 'PreviewInspector.pas',
   PreviewPalette in 'PreviewPalette.pas',
   PreviewUi in 'PreviewUi.pas',
-  PreviewEditor in 'PreviewEditor.pas',
   PreviewDictionaries in 'PreviewDictionaries.pas',
   PreviewDesign in 'PreviewDesign.pas',
   PreviewIpc in 'PreviewIpc.pas',

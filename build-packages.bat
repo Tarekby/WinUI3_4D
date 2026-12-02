@@ -3,7 +3,7 @@ rem WinUI for Delphi : paquets pour RAD Studio
 rem   build-packages.bat         -> IDE 32 bits (BPL dans Bpl)
 rem   build-packages.bat Win64   -> IDE 64 bits (BPL dans Bpl\Win64)
 rem WinUIForDelphiR (runtime : composants) et WinUIForDelphiD (conception : composants,
-rem assistants, éditeur et aperçu XAML), plus XamlPreview.exe, Monaco et WebView2 à côté.
+rem assistants, aperçu XAML), plus XamlPreview.exe à côté.
 setlocal
 if not defined BDS set "BDS=C:\Program Files (x86)\Embarcadero\Studio\37.0"
 call "%BDS%\bin\rsvars.bat"
@@ -27,6 +27,10 @@ call "%ROOT%build.bat" Preview Win32 > nul || (echo Echec de XamlPreview & exit 
 rem plateformes des composants pour la palette (ressource PLATFORMTARGETS)
 brcc32 -fo"%ROOT%IDE\WinUIForDelphiPlatforms.res" "%ROOT%IDE\WinUIForDelphiPlatforms.rc" > nul
 
+rem informations de version des BPL, d'après Source\Core\WinUI.Version.pas
+powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%Tools\version-rc.ps1" "%ROOT%IDE\WinUIForDelphiVersion.rc" || (echo Echec de version-rc & exit /b 1)
+brcc32 -fo"%ROOT%IDE\WinUIForDelphiVersion.res" "%ROOT%IDE\WinUIForDelphiVersion.rc" > nul || (echo Echec de brcc32 & exit /b 1)
+
 pushd "%ROOT%Packages"
 %DCC% -B -Q -U"%SRC%;%OUT%" -R"%SRC%;%ROOT%IDE" -I"%SRC%;%ROOT%IDE" -LE"%BPL%" -LN"%OUT%" -NU"%OUT%\dcu" -NSSystem;Winapi;System.Win;Vcl WinUIForDelphiR.dpk
 if errorlevel 1 goto fail
@@ -35,19 +39,8 @@ if errorlevel 1 goto fail
 popd
 
 copy /Y "%ROOT%Preview\Win32\XamlPreview.exe" "%BPL%\" > nul
-rem éditeur XAML de l'aperçu : WebView2 (SDK, x86 comme l'aperçu) et Monaco
-copy /Y "%ROOT%Redist\x86\WebView2Loader.dll" "%BPL%\" > nul
-copy /Y "%ROOT%Redist\x86\Microsoft.Web.WebView2.Core.dll" "%BPL%\" > nul
-robocopy "%ROOT%Preview\Monaco" "%BPL%\Monaco" /MIR /NJH /NJS /NFL /NDL /NP > nul
-if %ERRORLEVEL% GEQ 8 (echo Echec de la copie de Monaco & exit /b 1)
-rem éditeur XAML de l'onglet Conception (TEdgeBrowser dans l'IDE) : chargeur WebView2
-rem de l'architecture de l'IDE
-set ARCH=x86
-if /I "%PLAT%"=="Win64" set ARCH=x64
-if not exist "%BPL%\WinUIForDelphiWebView2" mkdir "%BPL%\WinUIForDelphiWebView2"
-copy /Y "%ROOT%Redist\%ARCH%\WebView2Loader.dll" "%BPL%\WinUIForDelphiWebView2\" > nul
 echo.
-echo WinUIForDelphiR.bpl, WinUIForDelphiD.bpl, XamlPreview.exe et Monaco dans %BPL%
+echo WinUIForDelphiR.bpl, WinUIForDelphiD.bpl et XamlPreview.exe dans %BPL%
 exit /b 0
 :fail
 popd

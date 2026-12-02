@@ -288,6 +288,7 @@ type
 implementation
 
 uses
+  WinUI.Controls.Base,   // expansion inline de TWUIControl.IsLive (sinon H2443)
   System.Math,
   System.Win.WinRT,
   WinUI.MenuEntries,
@@ -317,29 +318,6 @@ const
     FR: 'TWUIFrame.Prepare : %s n''est pas gardée (CacheMode = pcDisabled) ; une navigation en créerait une autre';
     DE: 'TWUIFrame.Prepare: %s wird nicht behalten (CacheMode = pcDisabled); eine Navigation würde eine andere erstellen';
     JA: 'TWUIFrame.Prepare: %s は保持されません (CacheMode = pcDisabled)。ナビゲーションで別のインスタンスが作成されます');
-
-type
-  TWUIFrameNavigatedHandler = class(TWUIProcHandler<Navigation_INavigationEventArgs>,
-    Navigation_NavigatedEventHandler)
-  public
-    procedure Invoke(sender: IInspectable; e: Navigation_INavigationEventArgs); safecall;
-  end;
-
-  TWUIFrameNavigatingHandler = class(TWUIProcHandler<Navigation_INavigatingCancelEventArgs>,
-    Navigation_NavigatingCancelEventHandler)
-  public
-    procedure Invoke(sender: IInspectable; e: Navigation_INavigatingCancelEventArgs); safecall;
-  end;
-
-procedure TWUIFrameNavigatedHandler.Invoke(sender: IInspectable; e: Navigation_INavigationEventArgs);
-begin
-  Fire(e);
-end;
-
-procedure TWUIFrameNavigatingHandler.Invoke(sender: IInspectable; e: Navigation_INavigatingCancelEventArgs);
-begin
-  Fire(e);
-end;
 
 function ModeOf(AMode: Navigation_NavigationMode): TWUINavigationMode;
 begin
@@ -874,12 +852,12 @@ procedure TWUIFrame.PeerCreated;
 var
   E: TEntry;
 begin
-  FNavigatingToken := (Peer as IFrame).add_Navigating(TWUIFrameNavigatingHandler.Create(
+  FNavigatingToken := (Peer as IFrame).add_Navigating(TWUIDelegate.New<Navigation_NavigatingCancelEventHandler, Navigation_INavigatingCancelEventArgs>(
     procedure(A: Navigation_INavigatingCancelEventArgs)
     begin
       NavigatingLive(A);
     end, Alive));
-  FNavigatedToken := (Peer as IFrame).add_Navigated(TWUIFrameNavigatedHandler.Create(
+  FNavigatedToken := (Peer as IFrame).add_Navigated(TWUIDelegate.New<Navigation_NavigatedEventHandler, Navigation_INavigationEventArgs>(
     procedure(A: Navigation_INavigationEventArgs)
     begin
       NavigatedLive(A);

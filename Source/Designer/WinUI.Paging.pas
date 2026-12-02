@@ -189,6 +189,7 @@ type
 implementation
 
 uses
+  WinUI.Controls.Base,   // expansion inline de TWUIControl.IsLive (sinon H2443)
   System.Math,
   System.StrUtils,
   System.Win.WinRT,
@@ -208,17 +209,6 @@ const
     DE: 'Rechtsklick > "Neue Seite", oder Images';
     JA: '右クリック > "新しいページ"、または Images');
 
-type
-  TPipsChangedHandler = class(TWUIProcHandler,
-    TypedEventHandler_2__IPipsPager__IPipsPagerSelectedIndexChangedEventArgs)
-  public
-    procedure Invoke(sender: IPipsPager; args: IPipsPagerSelectedIndexChangedEventArgs); safecall;
-  end;
-
-procedure TPipsChangedHandler.Invoke(sender: IPipsPager; args: IPipsPagerSelectedIndexChangedEventArgs);
-begin
-  Fire;
-end;
 
 // Flèche de navigation dessinée au designer (bouton natif du FlipView)
 procedure PaintFlipArrow(Ctl: TWUIControl; C: Vcl.Graphics.TCanvas; R: TRect; Next: Boolean);
@@ -618,13 +608,7 @@ begin
   if (csLoading in ComponentState) or IsLive then
     Exit;
   if (FSelectedIndex >= 0) and (FSelectedIndex < FPages.Count) then
-  begin
-    var P := FPages[FSelectedIndex];
-    // seulement si elle n'est pas déjà devant : BringToFront (SetWindowPos sans
-    // SWP_NOACTIVATE) vole le focus de l'inspecteur d'objets
-    if (P.Parent <> nil) and (P.Parent.Controls[P.Parent.ControlCount - 1] <> P) then
-      P.BringToFront;
-  end;
+    WUIDesignBringToFront(FPages[FSelectedIndex]);
 end;
 
 procedure TWUIFlipView.ShowControl(AControl: Vcl.Controls.TControl);
@@ -735,7 +719,7 @@ begin
   if FFlipView <> nil then
     FSelectedPageIndex := Max(FFlipView.SelectedIndex, 0);
   ApplySelection;
-  (Peer as IPipsPager).add_SelectedIndexChanged(TPipsChangedHandler.Create(
+  (Peer as IPipsPager).add_SelectedIndexChanged(TWUIDelegate.New<TypedEventHandler_2__IPipsPager__IPipsPagerSelectedIndexChangedEventArgs>(
     procedure
     var
       I: Integer;

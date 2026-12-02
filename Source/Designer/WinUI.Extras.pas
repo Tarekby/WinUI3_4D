@@ -326,6 +326,7 @@ const
 implementation
 
 uses
+  WinUI.Controls.Base,   // expansion inline de TWUIControl.IsLive (sinon H2443)
   Vcl.Forms,
   System.Math,
   System.StrUtils,
@@ -493,31 +494,12 @@ begin
 end;
 
 type
-  TExpandingHandler = class(TWUIProcHandler, TypedEventHandler_2__IExpander__IExpanderExpandingEventArgs)
-  public
-    procedure Invoke(sender: IExpander; args: IExpanderExpandingEventArgs); safecall;
-  end;
-
-  TCollapsedHandler = class(TWUIProcHandler, TypedEventHandler_2__IExpander__IExpanderCollapsedEventArgs)
-  public
-    procedure Invoke(sender: IExpander; args: IExpanderCollapsedEventArgs); safecall;
-  end;
 
   TBreadcrumbClickHandler = class(TWUIProcHandler<Integer>,
     TypedEventHandler_2__IBreadcrumbBar__IBreadcrumbBarItemClickedEventArgs)
   public
     procedure Invoke(sender: IBreadcrumbBar; args: IBreadcrumbBarItemClickedEventArgs); safecall;
   end;
-
-procedure TExpandingHandler.Invoke(sender: IExpander; args: IExpanderExpandingEventArgs);
-begin
-  Fire;
-end;
-
-procedure TCollapsedHandler.Invoke(sender: IExpander; args: IExpanderCollapsedEventArgs);
-begin
-  Fire;
-end;
 
 procedure TBreadcrumbClickHandler.Invoke(sender: IBreadcrumbBar; args: IBreadcrumbBarItemClickedEventArgs);
 begin
@@ -590,14 +572,14 @@ end;
 procedure TWUIExpander.PeerCreated;
 begin
   var A := Alive;
-  (Peer as IExpander).add_Expanding(TExpandingHandler.Create(
+  (Peer as IExpander).add_Expanding(TWUIDelegate.New<TypedEventHandler_2__IExpander__IExpanderExpandingEventArgs>(
     procedure
     begin
       FExpanded := True;
       if Assigned(FOnExpand) then
         FOnExpand(Self);
     end, A));
-  (Peer as IExpander).add_Collapsed(TCollapsedHandler.Create(
+  (Peer as IExpander).add_Collapsed(TWUIDelegate.New<TypedEventHandler_2__IExpander__IExpanderCollapsedEventArgs>(
     procedure
     begin
       FExpanded := False;
@@ -1357,16 +1339,6 @@ end;
 
 { TWUITitleBar }
 
-type
-  TTitleBarEventHandler = class(TWUIProcHandler, TypedEventHandler_2__ITitleBar__IInspectable)
-  public
-    procedure Invoke(sender: ITitleBar; args: IInspectable); safecall;
-  end;
-
-procedure TTitleBarEventHandler.Invoke(sender: ITitleBar; args: IInspectable);
-begin
-  Fire;
-end;
 
 // Icône de l'application (ressource MAINICON de l'exe) en image WinUI : l'entrée
 // la plus proche de 32 px est reconstituée en fichier .ico, lu par WIC
@@ -1489,13 +1461,13 @@ procedure TWUITitleBar.PeerCreated;
 begin
   ApplyIcon;
   var A := Alive;
-  (Peer as ITitleBar).add_BackRequested(TTitleBarEventHandler.Create(
+  (Peer as ITitleBar).add_BackRequested(TWUIDelegate.New<TypedEventHandler_2__ITitleBar__IInspectable>(
     procedure
     begin
       if Assigned(FOnBackRequested) then
         FOnBackRequested(Self);
     end, A));
-  (Peer as ITitleBar).add_PaneToggleRequested(TTitleBarEventHandler.Create(
+  (Peer as ITitleBar).add_PaneToggleRequested(TWUIDelegate.New<TypedEventHandler_2__ITitleBar__IInspectable>(
     procedure
     begin
       if Assigned(FOnPaneToggleRequested) then

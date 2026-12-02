@@ -261,6 +261,7 @@ type
 implementation
 
 uses
+  WinUI.Controls.Base,   // expansion inline de TWUIControl.IsLive (sinon H2443)
   System.Math,
   System.StrUtils,
   System.Character,
@@ -509,11 +510,6 @@ begin
 end;
 
 type
-  TWUINavBackHandler = class(TWUIProcHandler,
-    TypedEventHandler_2__INavigationView__INavigationViewBackRequestedEventArgs)
-  public
-    procedure Invoke(sender: INavigationView; args: INavigationViewBackRequestedEventArgs); safecall;
-  end;
 
   // Recherche du volet : seules les saisies de l'utilisateur comptent
   TWUINavSearchTextHandler = class(TWUIProcHandler,
@@ -527,11 +523,6 @@ type
   public
     procedure Invoke(sender: IAutoSuggestBox; args: IAutoSuggestBoxQuerySubmittedEventArgs); safecall;
   end;
-
-procedure TWUINavBackHandler.Invoke(sender: INavigationView; args: INavigationViewBackRequestedEventArgs);
-begin
-  Fire;
-end;
 
 procedure TWUINavSearchTextHandler.Invoke(sender: IAutoSuggestBox; args: IAutoSuggestBoxTextChangedEventArgs);
 begin
@@ -785,11 +776,8 @@ var
       Exit;
     if IsLive then
       P.Visible := P = Active
-    // seulement si elle n'est pas déjà devant : BringToFront (SetWindowPos sans
-    // SWP_NOACTIVATE) vole le focus de l'inspecteur d'objets, qui applique Caption
-    // à chaque frappe (une seule lettre acceptée sinon)
-    else if (P = Active) and (Controls[ControlCount - 1] <> P) then
-      P.BringToFront;
+    else if P = Active then
+      WUIDesignBringToFront(P);
   end;
 
 begin
@@ -967,7 +955,7 @@ procedure TWUINavigationView.PeerCreated;
 begin
   (Peer as INavigationView).add_SelectionChanged(TWUINavSelectionHandler.Create(Self));
   (Peer as INavigationView).add_ItemInvoked(TWUINavInvokedHandler.Create(Self));
-  (Peer as INavigationView2).add_BackRequested(TWUINavBackHandler.Create(
+  (Peer as INavigationView2).add_BackRequested(TWUIDelegate.New<TypedEventHandler_2__INavigationView__INavigationViewBackRequestedEventArgs>(
     procedure
     begin
       // OnBackRequested d'abord ; Frame lié : retour dans son historique (la sélection

@@ -14,7 +14,7 @@ unit PreviewWindow;
 // Glisser-déposer et poignées de taille : PreviewDesign (TDesignSurface). Toute
 // modification est un texte XAML, rendu puis envoyé à l'IDE.
 // Autres unités : PreviewIpc (communication avec l'IDE, minuteurs), PreviewDictionaries
-// (dictionnaires de ressources du dossier), PreviewEditor (éditeur XAML Monaco).
+// (dictionnaires de ressources du dossier).
 // Texte partagé avec l'IDE et avec l'éditeur XAML : synchronisation versionnée
 // (WinUI.Xaml.Ipc) ; l'IDE fait foi face à l'aperçu, l'aperçu face à son éditeur.
 
@@ -24,8 +24,8 @@ uses
   Winapi.Windows, System.SysUtils, System.Classes, System.IOUtils, System.Diagnostics, System.Types,
   System.Generics.Collections, Winapi.WinRT, System.Win.WinRT, Winapi.CommonTypes,
   Winapi.Microsoft.CommonTypes, Winapi.Microsoft.UI.Xaml, Winapi.Microsoft.UI.Xaml.ControlsRT,
-  WinUI.Interop, WinUI.Xaml.Loader, WinUI.Xaml.Native, WinUI.Xaml.DesignData, WinUI.Xaml.CodeGen,
-  WinUI.Xaml.Lang, WinUI.Xaml.Ipc, PreviewInspector, PreviewEditor, PreviewPalette, PreviewDesign;
+  WinUI.Interop, WinUI.Xaml.Loader, WinUI.Xaml.Native, WinUI.Xaml.DesignData, WinUI.Xaml.CodeGen, WinUI.Xaml.Lint,
+  WinUI.Xaml.Lang, WinUI.Xaml.Ipc, PreviewInspector, PreviewPalette, PreviewDesign;
 
 const
   sPreviewTitle: TXamlText = (EN: 'XAML Preview'; FR: 'Aperçu XAML'; DE: 'XAML-Vorschau'; JA: 'XAML プレビュー');
@@ -119,7 +119,6 @@ type
     // aux éditeurs qu'après leur avoir donné le nouveau texte (ses positions)
     FHoldSelect: Boolean;
     FHeldSelect: string;         // HOST_SELECT retenu
-    FHeldReveal: Boolean;        // sélection à montrer dans l'éditeur de l'aperçu
     procedure UpdatePalettePlacement;
     /// Texte local (éditeur, conception) envoyé à l'IDE, versionné
     procedure SendTextToHost(const AText: string);
@@ -134,35 +133,15 @@ type
     procedure SetSelectMode(AOn: Boolean); override;
     procedure UpdateHighlights; override;
   private
-    // éditeur XAML (Monaco) et disposition de la zone de travail
-    FEditor: TXamlEditor;
-    FWork: IGrid;
-    FEditorHost: IBorder;
-    FSplitter: IFrameworkElement;
-    FPreviewArea: IUIElement;
+    FLastText: string;           // dernier texte reçu (valide ou non)
+    // vues de l'onglet Conception (le volet XAML est dans l'IDE)
     FViewButtons: array[0..2] of IInspectable;
     FSideButton: IInspectable;
     FViewMode: Integer;          // 0 aperçu seul, 1 partagé, 2 XAML seul
-    FSideBySide: Boolean;        // éditeur à côté de l'aperçu (sinon dessous)
-    FRatio: Double;              // part de l'éditeur en mode partagé
-    FSplitDrag: Boolean;
-    FLayoutFromHost: string;     // dernière disposition demandée par l'IDE
-    FLastText: string;           // dernier texte reçu (valide ou non)
-    FEditPending: Boolean;       // texte de l'éditeur pas encore rendu ni envoyé
-    FFromEditor: Boolean;        // sélection venue du curseur de l'éditeur
-    FExternalEditor: Boolean;    // onglet Conception : éditeur XAML dans l'IDE
-    procedure SetViewMode(AMode: Integer);
-    procedure ApplyLayout;
-    procedure EnsureEditor;
-    procedure EditorText(const AText: string);
-    procedure EditorCaret(ALine, ACol: Integer);
-    procedure SaveFromEditor;
-    function CompletionJson(const ABefore, AAfter: string): string;
-    procedure RevealSelection;
+    FSideBySide: Boolean;        // volet XAML à côté de l'aperçu (sinon dessous)
+    FExternalEditor: Boolean;    // onglet Conception : volet XAML dans l'IDE
     function LineColOf(AOffset: Integer; out ALine, ACol: Integer): Boolean;
-    procedure SplitterPointer(const E: Input_IPointerRoutedEventArgs; AKind: Integer);
     function WriteSource(const AText: string): Boolean;
-    procedure ExternalText(const AText: string);
     function ApplyDesignData(const ARoot: IInspectable): string;
     function IsSourceDescendant(AIndex, AAncestor: Integer): Boolean;
     procedure Select(AIndex: Integer; const AObj: IFrameworkElement; ANotify: Boolean);
@@ -207,15 +186,13 @@ type
     procedure Reload;
     /// Focus clavier à l'aperçu (mode incrusté)
     procedure FocusPreview;
+    /// Disposition demandée par l'IDE : 'design' (onglet Conception : boutons de vue,
+    /// volet XAML dans l'IDE), 'preview' (fenêtre Aperçu XAML : aperçu seul)
+    procedure SetLayout(const AMode: string);
+    /// Vue choisie (0 aperçu seul, 1 partagé, 2 XAML seul) : envoyée à l'IDE
+    procedure SetViewMode(AMode: Integer);
     /// Curseur de l'éditeur (ligne, colonne 1-based) : sélectionne l'élément qui le contient
     procedure SelectAtCaret(ALine, ACol: Integer);
-    /// Disposition demandée par l'IDE : 'design' (onglet Conception : aperçu et XAML),
-    /// 'preview' (fenêtre Aperçu XAML : aperçu seul)
-    procedure SetLayout(const AMode: string);
-    /// Texte de l'éditeur rendu et envoyé à l'IDE (après une pause de frappe)
-    procedure FlushEdit;
-    /// Tests : script exécuté dans l'éditeur XAML (créé au besoin)
-    procedure EditorScript(const AJs: string);
     /// Gestionnaire de l'événement AEvent (vide : par défaut) de l'élément sélectionné : l'IDE
     /// l'écrit dans le XAML, le crée dans le .pas et l'ouvre (comme un double-clic en VCL)
     procedure GoToEvent(const AEvent: string);
@@ -275,7 +252,7 @@ var
 implementation
 
 uses
-  Winapi.Messages, Winapi.CommDlg, System.Math, System.StrUtils, System.JSON, System.Rtti, Winapi.Foundation,
+  Winapi.Messages, Winapi.CommDlg, System.Math, System.StrUtils, System.Rtti, Winapi.Foundation,
   Winapi.Microsoft.UI.Xaml.Media, WinUI.Xaml.Runtime, WinUI.Xaml.Binding, WinUI.Xaml.Types, PreviewUi,
   PreviewIpc, PreviewDictionaries;
 
@@ -401,6 +378,34 @@ begin
     OpenFile(AFile);
 end;
 
+procedure TPreviewWindow.SetViewMode(AMode: Integer);
+begin
+  FViewMode := EnsureRange(AMode, 0, 2);
+  for var I := 0 to 2 do
+    (FViewButtons[I] as Primitives_IToggleButton).IsChecked :=
+      TPropertyValue.CreateBoolean(I = FViewMode) as IReference_1__Boolean;
+  (FSideButton as Primitives_IToggleButton).IsChecked :=
+    TPropertyValue.CreateBoolean(FSideBySide) as IReference_1__Boolean;
+  if FExternalEditor then
+    SendToHost(HOST_VIEWMODE, Format('%d;%d', [FViewMode, Ord(FSideBySide)]));
+end;
+
+// Chaque passage dans un onglet Conception : la vue choisie est renvoyée (le nouvel
+// onglet dispose ses volets comme le précédent)
+procedure TPreviewWindow.SetLayout(const AMode: string);
+const
+  Shown: array[Boolean] of Visibility = (Visibility.Collapsed, Visibility.Visible);
+begin
+  FExternalEditor := AMode = 'design';
+  (Find('viewButtons') as IUIElement).put_Visibility(Shown[FExternalEditor]);
+  // onglet Conception : palette et propriétés sont dans les fenêtres de l'IDE (Palette XAML,
+  // Propriétés XAML), leurs boutons ne servent pas ici
+  (Find('btnPalette') as IUIElement).put_Visibility(Shown[not FExternalEditor]);
+  (Find('btnProps') as IUIElement).put_Visibility(Shown[not FExternalEditor]);
+  if FExternalEditor then
+    SetViewMode(FViewMode);
+end;
+
 procedure TPreviewWindow.FocusPreview;
 begin
   if FWnd <> 0 then
@@ -438,7 +443,7 @@ begin
     try
       var Before := ProjectDictionaries(FFile);
       ScanProjectDictionaries(FFile);
-      if (ProjectDictionaries(FFile) <> Before) and (FLastText <> '') and not FEditPending then
+      if (ProjectDictionaries(FFile) <> Before) and (FLastText <> '') then
         Render(FLastText);
     except
       // dossier inaccessible un instant : nouvel essai au tour suivant
@@ -561,23 +566,7 @@ begin
     begin
       SetSelectMode(IsChecked(BtnSelect));
     end));
-  var BtnProps := Find('btnProps');
-  (BtnProps as Primitives_IButtonBase).add_Click(TWUIRoutedHandler.Create(
-    procedure
-    begin
-      FPropsChecked := IsChecked(BtnProps);
-      UpdateInspectorPlacement;
-    end));
-  FPropsChecked := True;
-  FInlineShown := True;
-  SetSelectMode(True);
-
-  // zone de travail : vues (aperçu, partagé, XAML), séparateur déplaçable
-  FWork := Find('work') as IGrid;
-  FEditorHost := Find('editorHost') as IBorder;
-  FSplitter := Find('splitter') as IFrameworkElement;
-  FPreviewArea := Find('previewArea') as IUIElement;
-  FRatio := 0.45;
+  // vues de l'onglet Conception : le volet XAML est dans l'IDE, qui dispose les volets
   FViewButtons[0] := Find('btnViewPreview');
   FViewButtons[1] := Find('btnViewSplit');
   FViewButtons[2] := Find('btnViewXaml');
@@ -588,28 +577,19 @@ begin
     procedure
     begin
       FSideBySide := IsChecked(FSideButton);
-      if FExternalEditor then
-        SendToHost(HOST_VIEWMODE, Format('%d;%d', [FViewMode, Ord(FSideBySide)]))
-      else
-        ApplyLayout;
+      SetViewMode(FViewMode);
     end));
-  var Split := FSplitter as IUIElement;
-  Split.add_PointerPressed(TPointerHandler.Create(
-    procedure(E: Input_IPointerRoutedEventArgs)
+  FViewMode := 1;
+  var BtnProps := Find('btnProps');
+  (BtnProps as Primitives_IButtonBase).add_Click(TWUIRoutedHandler.Create(
+    procedure
     begin
-      SplitterPointer(E, 0);
+      FPropsChecked := IsChecked(BtnProps);
+      UpdateInspectorPlacement;
     end));
-  Split.add_PointerMoved(TPointerHandler.Create(
-    procedure(E: Input_IPointerRoutedEventArgs)
-    begin
-      SplitterPointer(E, 1);
-    end));
-  Split.add_PointerReleased(TPointerHandler.Create(
-    procedure(E: Input_IPointerRoutedEventArgs)
-    begin
-      SplitterPointer(E, 2);
-    end));
-  ApplyLayout;
+  FPropsChecked := True;
+  FInlineShown := True;
+  SetSelectMode(True);
 end;
 
 procedure TPreviewWindow.AttachInspector(AHost: HWND);
@@ -844,7 +824,6 @@ begin
       Exit;
     end;
   end;
-  ExternalText(Source);
   Render(Source);
 end;
 
@@ -879,8 +858,6 @@ begin
     FFileText.Text := TWindowsString(TPath.GetFileName(FFile));
     TToolTipService.SetToolTip(FFileText as IDependencyObject, WUIBoxString(FFile));
   end;
-  // l'éditeur XAML le reçoit (il le refuse s'il a une frappe plus récente, voir FlushEdit)
-  ExternalText(ASource);
   // texte déjà rendu (modification de l'aperçu reprise telle quelle par l'IDE, aux fins
   // de ligne près) : rien à refaire
   if (FSource = FLastText) and (XamlNormEol(ASource) = XamlNormEol(FLastText)) then
@@ -890,11 +867,7 @@ end;
 
 procedure TPreviewWindow.ReportState;
 begin
-  var Editor := '';
-  if FEditor <> nil then
-    Editor := FEditor.Text;
-  SendToHost(HOST_STATE, Format('%u;%u;%d', [FHostSync.HostVersion, FHostSync.LocalVersion, Ord(FEditPending)]) +
-    #0 + FLastText + #0 + Editor);
+  SendToHost(HOST_STATE, Format('%u;%u;0', [FHostSync.HostVersion, FHostSync.LocalVersion]) + #0 + FLastText + #0);
 end;
 
 procedure TPreviewWindow.SendTextToHost(const AText: string);
@@ -913,18 +886,6 @@ var
 begin
   SW := TStopwatch.StartNew;
   FLastText := Source;
-  // éditeur de l'aperçu : x:Name en double, champs du code-behind (.pas voisin, sur le
-  // disque) sans élément ; soulignés même si le chargement échoue
-  if FEditor <> nil then
-    try
-      var Pas := '';
-      var PasFile := ChangeFileExt(FFile, '.pas');
-      if (FFile <> '') and TFile.Exists(PasFile) then
-        Pas := XamlReadTextFile(PasFile);
-      FEditor.SetDiagnostics(XamlDiagnosticsJson(XamlDiagnostics(Source, Pas)));
-    except
-      // code-behind illisible : pas de diagnostics
-    end;
   try
     // éléments visuels repérés (x:Name) pour la sélection
     Prepared := PrepareXaml(Source, True,
@@ -968,8 +929,7 @@ begin
         Msg := Msg + sLineBreak + Format(XT(sLineText), [ErrLine, Lines[ErrLine - 1].Trim]);
     end;
     ShowError(XT(sInvalidXaml), Msg);
-    if FEditor <> nil then
-      FEditor.SetError(ErrLine, ErrCol, ErrText);
+    // volet XAML de l'onglet Conception : erreur montrée à sa ligne
     if FExternalEditor then
       SendToHost(HOST_ERROR, Format('%d;%d', [ErrLine, ErrCol]) + #0 + ErrText);
     FStatus.Text := TWindowsString(FormatDateTime('hh:nn:ss', Now) + '  ' + XT(sLoadError));
@@ -978,8 +938,6 @@ begin
   if IsDictionary then
   begin
     // dictionnaire valide : rien à afficher, il sert aux autres pages du dossier
-    if FEditor <> nil then
-      FEditor.SetError(0, 0, '');
     if FExternalEditor then
       SendToHost(HOST_ERROR, '0');
     ShowError(XT(sDictionaryTitle), XT(sDictionaryInfo));
@@ -1021,8 +979,6 @@ begin
       end;
   FHost.Child := Obj as IUIElement;
   HideError;
-  if FEditor <> nil then
-    FEditor.SetError(0, 0, '');
   if FExternalEditor then
     SendToHost(HOST_ERROR, '0');
   RestoreSelection(OldStart, OldTag, OldIndex);
@@ -1201,7 +1157,7 @@ begin
     FSelLabelText.Text := TWindowsString(Text);
     if ANotify then
     begin
-      // « < » de la balise, puis fin de la balise ouvrante (sélection dans l'éditeur XAML)
+      // « < » de la balise, puis fin de la balise ouvrante
       var L2, C2: Integer;
       LineColOf(El.StartTagEnd, L2, C2);
       var Data := Format('%d;%d;%d;%d', [El.Line, El.Col, L2, C2]);
@@ -1210,11 +1166,6 @@ begin
       else
         SendToHost(HOST_SELECT, Data);
     end;
-    // balise montrée dans l'éditeur XAML, sauf si la sélection vient de son curseur
-    if FHoldSelect then
-      FHeldReveal := not FFromEditor
-    else if not FFromEditor then
-      RevealSelection;
   end;
   UpdateHighlights;
   ShowInspector(True);
@@ -1683,9 +1634,9 @@ begin
 end;
 
 // Saisie du texte de la propriété AQuick de l'élément AStart : Flyout natif près de
-// l'élément, dans sa propre fenêtre (ShouldConstrainToRootBounds à False) : dans l'onglet
-// Conception, la fenêtre de l'aperçu est basse (Monaco est dessous, dans l'IDE) et un
-// ContentDialog, borné à elle, y perdait sa zone de saisie
+// l'élément, dans sa propre fenêtre (ShouldConstrainToRootBounds à False) : la fenêtre
+// de l'aperçu peut être basse (fenêtre ancrable de l'IDE) et un ContentDialog, borné à
+// elle, y perdait sa zone de saisie
 procedure TPreviewWindow.ShowQuickTextFlyout(const AQuick: TXamlQuickProperty; AStart: Integer);
 begin
   FQuickName := AQuick.Name;
@@ -1975,8 +1926,6 @@ end;
 // plus récent (XAML en erreur, frappe pas encore rendue), elle l'écraserait
 function TPreviewWindow.CanDesign: Boolean;
 begin
-  if FEditPending then
-    FlushEdit;
   Result := (FSource <> '') and (FLastText = FSource);
   if not Result then
     ShowError(XT(sDesignBlocked), XT(sDesignBlockedInfo));
@@ -2006,7 +1955,6 @@ begin
   var Text := Copy(FSource, 1, Edit.Pos - 1) + Edit.Text + Copy(FSource, Edit.Pos + Edit.Len, MaxInt);
   if not WriteSource(Text) then
     Exit;
-  ExternalText(Text);
   Render(Text);
 end;
 
@@ -2049,17 +1997,6 @@ begin
   end;
 end;
 
-{ Éditeur XAML }
-
-// Texte venu de l'extérieur (IDE, fichier, inspecteur, conception) : envoyé à l'éditeur
-// avec sa version ; l'éditeur le refuse s'il a une frappe que l'aperçu n'a pas encore
-// traitée (FlushEdit la fusionne ensuite avec ce texte)
-procedure TPreviewWindow.ExternalText(const AText: string);
-begin
-  if FEditor <> nil then
-    FEditor.SetText(AText);
-end;
-
 procedure TPreviewWindow.GoToEvent(const AEvent: string);
 begin
   if (FSel < 0) or (FSel > High(FPrepared.Elements)) then
@@ -2091,132 +2028,6 @@ begin
     GoToEvent('');
 end;
 
-procedure TPreviewWindow.EditorScript(const AJs: string);
-begin
-  EnsureEditor;
-  FEditor.RunScript(AJs);
-end;
-
-procedure TPreviewWindow.EnsureEditor;
-begin
-  if FEditor <> nil then
-    Exit;
-  FEditor := TXamlEditor.Create(FEditorHost);
-  FEditor.OnText :=
-    procedure(AText: string)
-    begin
-      EditorText(AText);
-    end;
-  FEditor.OnCaret :=
-    procedure(ALine, ACol: Integer)
-    begin
-      EditorCaret(ALine, ACol);
-    end;
-  FEditor.OnSave :=
-    procedure
-    begin
-      SaveFromEditor;
-    end;
-  FEditor.OnKey :=
-    procedure(AAlt: Boolean)
-    begin
-      // comme la touche tapée dans l'aperçu (crochet clavier) : relayée à l'IDE
-      RelayKey(AAlt);
-    end;
-  FEditor.OnComplete :=
-    function(ABefore, AAfter: string): string
-    begin
-      Result := CompletionJson(ABefore, AAfter);
-    end;
-  FEditor.SetTheme((FRoot as IFrameworkElement).ActualTheme = ElementTheme.Dark);
-  FEditor.SetText(FLastText);
-end;
-
-// Frappe : rendu et envoi à l'IDE après une courte pause (PreviewIpc -> FlushEdit). La
-// pause limite le nombre de rendus ; elle ne sert pas à filtrer les échos (versions)
-procedure TPreviewWindow.EditorText(const AText: string);
-begin
-  FEditPending := True;
-  // pause courte, allongée si le rendu est lent
-  ScheduleEditFlush(EnsureRange(FLastRenderMs * 2 + 40, 60, 300));
-end;
-
-procedure TPreviewWindow.FlushEdit;
-begin
-  CancelEditFlush;
-  if not FEditPending or (FEditor = nil) then
-    Exit;
-  FEditPending := False;
-  // frappe confrontée au texte actuel, qui a pu changer depuis (IDE, inspecteur,
-  // conception) : reprise, fusionnée, ou refusée si elles se chevauchent
-  var Text := FEditor.ResolveTyping(FLastText);
-  if Text <> FLastText then
-  begin
-    Render(Text);
-    // dans l'IDE : le tampon du .xaml suit (modification annulable, enregistrement par l'IDE)
-    if (FEmbedHost <> 0) and (FFile <> '') then
-      SendTextToHost(Text);
-  end;
-  // accusé à l'éditeur (avec le texte retenu, s'il diffère du sien)
-  FEditor.SetText(Text);
-end;
-
-// Curseur de l'éditeur : l'élément qui le contient est sélectionné dans l'aperçu
-procedure TPreviewWindow.EditorCaret(ALine, ACol: Integer);
-begin
-  if FEditPending then
-    FlushEdit;
-  FFromEditor := True;
-  try
-    SelectAtCaret(ALine, ACol);
-  finally
-    FFromEditor := False;
-  end;
-end;
-
-// Ctrl+S dans l'éditeur : l'IDE enregistre le .xaml ; seul, le fichier est écrit
-procedure TPreviewWindow.SaveFromEditor;
-begin
-  FlushEdit;
-  if FFile = '' then
-    Exit;
-  if FEmbedHost <> 0 then
-    SendToHost(HOST_SAVE, FFile)
-  else if FEditor <> nil then
-    WriteSource(FEditor.Text);
-end;
-
-// Complétion de l'éditeur : mêmes listes que dans l'éditeur Delphi (WinUI.Xaml.CodeGen)
-function TPreviewWindow.CompletionJson(const ABefore, AAfter: string): string;
-const
-  Kinds: array[TXamlItemKind] of string = ('tag', 'property', 'event', 'attached', 'value', 'directive', 'handler',
-    'markup', 'resource');
-begin
-  var Pas := '';
-  var PasFile := ChangeFileExt(FFile, '.pas');
-  if (FFile <> '') and TFile.Exists(PasFile) then
-    try
-      Pas := XamlReadTextFile(PasFile);   // BOM, sinon UTF-8 valide, sinon ANSI
-    except
-    end;
-  var Prefix: string;
-  var Items := XamlCompletionItems(ABefore, AAfter, Pas, FFile, Prefix);
-  var List := TJSONArray.Create;
-  try
-    for var I in Items do
-      List.AddElement(TJSONObject.Create.AddPair('t', I.Text).AddPair('d', I.Detail).AddPair('i', I.Insert)
-        .AddPair('c', TJSONNumber.Create(I.CaretBack)).AddPair('k', Kinds[I.Kind]));
-    var P := TJSONString.Create(Prefix);
-    try
-      Result := P.ToJSON + ',' + List.ToJSON;
-    finally
-      P.Free;
-    end;
-  finally
-    List.Free;
-  end;
-end;
-
 // Ligne et colonne (1-based) d'une position du texte rendu
 function TPreviewWindow.LineColOf(AOffset: Integer; out ALine, ACol: Integer): Boolean;
 begin
@@ -2230,172 +2041,6 @@ begin
     end;
   ACol := AOffset - LineStart + 1;
   Result := AOffset >= 1;
-end;
-
-// Balise ouvrante de l'élément sélectionné, sélectionnée dans l'éditeur
-procedure TPreviewWindow.RevealSelection;
-var
-  L1, C1, L2, C2: Integer;
-begin
-  if (FEditor = nil) or (FSel < 0) or (FSel > High(FPrepared.Elements)) or (FEditor.Text <> FSource) then
-    Exit;
-  var El := FPrepared.Elements[FSel];
-  if LineColOf(El.Start, L1, C1) and LineColOf(El.StartTagEnd, L2, C2) then
-    FEditor.Reveal(L1, C1, L2, C2);
-end;
-
-procedure TPreviewWindow.SetViewMode(AMode: Integer);
-begin
-  FViewMode := EnsureRange(AMode, 0, 2);
-  for var I := 0 to 2 do
-    (FViewButtons[I] as Primitives_IToggleButton).IsChecked :=
-      TPropertyValue.CreateBoolean(I = FViewMode) as IReference_1__Boolean;
-  if FExternalEditor then
-  begin
-    // onglet Conception : l'éditeur XAML est celui de l'IDE, qui dispose les volets
-    SendToHost(HOST_VIEWMODE, Format('%d;%d', [FViewMode, Ord(FSideBySide)]));
-    ApplyLayout;
-    Exit;
-  end;
-  if FViewMode > 0 then
-    EnsureEditor;
-  ApplyLayout;
-  if FViewMode > 0 then
-    RevealSelection;
-end;
-
-procedure TPreviewWindow.SetLayout(const AMode: string);
-begin
-  // demande de l'IDE à chaque changement d'hôte ; entre deux, le choix de l'utilisateur reste
-  if AMode = FLayoutFromHost then
-    Exit;
-  FLayoutFromHost := AMode;
-  // dans l'IDE, le WebView2 de WinUI échoue dans l'aperçu incrusté (fenêtre enfant d'un
-  // autre processus) : l'onglet Conception a son propre éditeur (Monaco dans l'IDE)
-  FExternalEditor := AMode = 'design';
-  if FExternalEditor then
-    SetViewMode(1)
-  else
-    SetViewMode(0);
-end;
-
-function Star(AValue: Double): GridLength;
-begin
-  Result.Value := AValue;
-  Result.GridUnitType := GridUnitType.Star;
-end;
-
-function Pixels(AValue: Double): GridLength;
-begin
-  Result.Value := AValue;
-  Result.GridUnitType := GridUnitType.Pixel;
-end;
-
-function AutoSize: GridLength;
-begin
-  Result.Value := 1;
-  Result.GridUnitType := GridUnitType.Auto;
-end;
-
-// Aperçu (case 0,0), séparateur et éditeur dessous (lignes 1, 2) ou à côté (colonnes 1, 2)
-procedure TPreviewWindow.ApplyLayout;
-const
-  Shown: array[Boolean] of Visibility = (Visibility.Collapsed, Visibility.Visible);
-begin
-  if FWork = nil then
-    Exit;
-  // éditeur de l'IDE (onglet Conception) : ici, l'aperçu seul
-  var Mode := FViewMode;
-  if FExternalEditor then
-    Mode := 0;
-  var ShowPreview := Mode < 2;
-  var ShowEditor := Mode > 0;
-  var Split := Mode = 1;
-  FPreviewArea.put_Visibility(Shown[ShowPreview]);
-  (FEditorHost as IUIElement).put_Visibility(Shown[ShowEditor]);
-  (FSplitter as IUIElement).put_Visibility(Shown[Split]);
-  var PreviewPart: GridLength;
-  var EditorPart: GridLength;
-  if Split then
-  begin
-    PreviewPart := Star(1 - FRatio);
-    EditorPart := Star(FRatio);
-  end
-  else
-  begin
-    if ShowPreview then
-      PreviewPart := Star(1)
-    else
-      PreviewPart := Pixels(0);
-    if ShowEditor then
-      EditorPart := Star(1)
-    else
-      EditorPart := Pixels(0);
-  end;
-  var Rows := FWork.RowDefinitions;
-  var Cols := FWork.ColumnDefinitions;
-  if FSideBySide then
-  begin
-    TGrid.SetRow(FEditorHost as IFrameworkElement, 0);
-    TGrid.SetColumn(FEditorHost as IFrameworkElement, 2);
-    TGrid.SetRow(FSplitter, 0);
-    TGrid.SetColumn(FSplitter, 1);
-    FSplitter.Width := 6;
-    FSplitter.Height := NaN;
-    Rows.GetAt(0).Height := Star(1);
-    Rows.GetAt(1).Height := Pixels(0);
-    Rows.GetAt(2).Height := Pixels(0);
-    Cols.GetAt(0).Width := PreviewPart;
-    Cols.GetAt(1).Width := AutoSize;
-    Cols.GetAt(2).Width := EditorPart;
-  end
-  else
-  begin
-    TGrid.SetRow(FEditorHost as IFrameworkElement, 2);
-    TGrid.SetColumn(FEditorHost as IFrameworkElement, 0);
-    TGrid.SetRow(FSplitter, 1);
-    TGrid.SetColumn(FSplitter, 0);
-    FSplitter.Height := 6;
-    FSplitter.Width := NaN;
-    Cols.GetAt(0).Width := Star(1);
-    Cols.GetAt(1).Width := Pixels(0);
-    Cols.GetAt(2).Width := Pixels(0);
-    Rows.GetAt(0).Height := PreviewPart;
-    Rows.GetAt(1).Height := AutoSize;
-    Rows.GetAt(2).Height := EditorPart;
-  end;
-end;
-
-// Séparateur : AKind 0 = appui, 1 = déplacement, 2 = relâchement
-procedure TPreviewWindow.SplitterPointer(const E: Input_IPointerRoutedEventArgs; AKind: Integer);
-begin
-  var Split := FSplitter as IUIElement;
-  case AKind of
-    0:
-      begin
-        FSplitDrag := Split.CapturePointer(E.Pointer);
-        E.Handled := True;
-      end;
-    1:
-      if FSplitDrag then
-      begin
-        var P := E.GetCurrentPoint(FWork as IUIElement).Position;
-        var W := FWork as IFrameworkElement;
-        if FSideBySide and (W.ActualWidth > 0) then
-          FRatio := 1 - P.X / W.ActualWidth
-        else if W.ActualHeight > 0 then
-          FRatio := 1 - P.Y / W.ActualHeight;
-        FRatio := EnsureRange(FRatio, 0.15, 0.85);
-        ApplyLayout;
-        E.Handled := True;
-      end;
-    2:
-      begin
-        FSplitDrag := False;
-        Split.ReleasePointerCapture(E.Pointer);
-        E.Handled := True;
-      end;
-  end;
 end;
 
 { Glisser-déposer et poignées }
@@ -2419,23 +2064,18 @@ begin
   FPendingSelect := ASelectStart;
   FHoldSelect := True;
   FHeldSelect := '';
-  FHeldReveal := False;
   try
     Render(AText);
   finally
     FHoldSelect := False;
     FPendingSelect := 0;
   end;
-  ExternalText(AText);
   if (FEmbedHost <> 0) and (FFile <> '') then
     SendTextToHost(AText);
-  // la sélection ensuite : les éditeurs ont le texte dont elle donne les positions
+  // la sélection ensuite : l'éditeur a le texte dont elle donne les positions
   if FHeldSelect <> '' then
     SendToHost(HOST_SELECT, FHeldSelect);
-  if FHeldReveal then
-    RevealSelection;
   FHeldSelect := '';
-  FHeldReveal := False;
 end;
 
 { Surface de conception (PreviewDesign) }

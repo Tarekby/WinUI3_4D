@@ -201,7 +201,7 @@ end;
 
 procedure TWUIMultiComboBox.WriteXamlContent(SB: TStringBuilder);
 begin
-  SB.Append(MultiComboContentXaml(Name, FTextHint, FHeader));
+  SB.Append(MultiComboContentXaml(Name, FTextHint, FHeader, nil));
 end;
 
 procedure TWUIMultiComboBox.PeerCreated;

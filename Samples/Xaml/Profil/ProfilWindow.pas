@@ -79,6 +79,8 @@ type
 
 implementation
 
+{$R *.xaml.res}
+
 { TCategorieAge }
 
 function TCategorieAge.Convert(const AValue: TValue; const AParameter: string): TValue;

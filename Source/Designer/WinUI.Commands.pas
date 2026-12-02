@@ -200,6 +200,7 @@ procedure WUIUpdateCommandPeer(Item: TWUICommandItem; TipFromCaption: Boolean);
 implementation
 
 uses
+  WinUI.Controls.Base,   // expansion inline de TWUIControl.IsLive (sinon H2443)
   System.Math,
   System.Win.WinRT,
   Vcl.Menus,

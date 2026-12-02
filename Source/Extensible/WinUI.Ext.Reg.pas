@@ -16,12 +16,13 @@ implementation
 {$R WinUI.Ext.Icons.dcr}   // icônes de palette (make-icons.ps1)
 
 uses
-  System.Classes, DesignIntf, DesignEditors, Data.Bind.Components, WinUI.Xaml.Lang,
-  WinUI.Ext.ComboControls, WinUI.Ext.PickerControls, WinUI.Ext.DataGrid,
+  System.Classes, DesignIntf, DesignEditors, Data.Bind.Components, WinUI.Xaml.Lang, WinUI.Controls,
+  WinUI.Ext.ComboControls, WinUI.Ext.PickerControls, WinUI.Ext.DataGrid, WinUI.Ext.ComboExControls,
   WinUI.Ext.ComboBind,   // ses enregistrements LiveBindings doivent s'exécuter dans l'IDE
   WinUI.Ext.ComboTags,   // balises <wui:…> : aperçu et code généré de l'IDE
   WinUI.Ext.PickerTags,
-  WinUI.Ext.DataGridTags;
+  WinUI.Ext.DataGridTags,
+  WinUI.Ext.ComboExTags;
 
 const
   sPalExtensions: TXamlText = (EN: 'Extensions'; FR: 'Extensions'; DE: 'Erweiterungen'; JA: '拡張機能');
@@ -34,12 +35,32 @@ type
     procedure RequiresUnits(Proc: TGetStrProc); override;
   end;
 
+type
+  // Glyph d'un élément de TWUIComboBoxEx : liste des symboles WinUI (ou code hexa saisi)
+  TWUIExtGlyphProperty = class(TStringProperty)
+  public
+    function GetAttributes: TPropertyAttributes; override;
+    procedure GetValues(Proc: TGetStrProc); override;
+  end;
+
+function TWUIExtGlyphProperty.GetAttributes: TPropertyAttributes;
+begin
+  Result := [paValueList, paSortList, paMultiSelect];
+end;
+
+procedure TWUIExtGlyphProperty.GetValues(Proc: TGetStrProc);
+begin
+  for var S in WUISymbolNames do
+    Proc(S);
+end;
+
 procedure TWUIExtBindSelectionEditor.RequiresUnits(Proc: TGetStrProc);
 begin
   if (Designer = nil) or (Designer.Root = nil) then
     Exit;
   for var I := 0 to Designer.Root.ComponentCount - 1 do
-    if (Designer.Root.Components[I] is TWUIMultiComboBox) or (Designer.Root.Components[I] is TWUILookupComboBox) then
+    if (Designer.Root.Components[I] is TWUIMultiComboBox) or (Designer.Root.Components[I] is TWUILookupComboBox) or
+      (Designer.Root.Components[I] is TWUIComboBoxEx) then
     begin
       Proc('WinUI.Ext.ComboBind');
       Exit;
@@ -49,7 +70,8 @@ end;
 procedure Register;
 begin
   RegisterComponents('WinUI 3 ' + XT(sPalExtensions), [TWUIClearComboBox, TWUIMultiComboBox,
-    TWUILookupComboBox, TWUIDateRangePicker, TWUIDataGrid]);
+    TWUILookupComboBox, TWUIComboBoxEx, TWUIDateRangePicker, TWUIDataGrid]);
+  RegisterPropertyEditor(TypeInfo(string), TWUIComboExItem, 'Glyph', TWUIExtGlyphProperty);
   RegisterSelectionEditor(TContainedBindComponent, TWUIExtBindSelectionEditor);
   RegisterSelectionEditor(TBaseBindScopeComponent, TWUIExtBindSelectionEditor);
 end;

@@ -32,6 +32,8 @@ type
 
 implementation
 
+{$R *.xaml.res}
+
 const
   Customers: array[0..5] of string = ('Duval Workshop', 'Martin Bakery', 'Harbour Garage',
     'Central Pharmacy', 'Lumiere Books', 'Pine Hotel');

@@ -24,7 +24,8 @@ uses
   Winapi.Microsoft.UI.Xaml,
   Winapi.Microsoft.UI.Xaml.ControlsRT,
   Winapi.Foundation.Collections,
-  System.Generics.Collections;
+  System.Generics.Collections,
+  System.TypInfo;
 
 const
   /// Espaces de noms XAML de WinUI (par défaut) et x: : à placer dans la balise racine
@@ -114,6 +115,39 @@ type
     procedure Fire(const Arg: T);
   public
     constructor Create(const AProc: TProc<T>; const AAlive: IWUIAlive = nil);
+  end;
+
+  /// Appel d'un délégué WinRT : tous ceux de WinUI reçoivent (sender, args) et ne
+  /// rendent rien ; Invoke est la première méthode après IUnknown
+  IWUIDelegateInvoke = interface(IUnknown)
+  ['{7C1F3A52-4B8E-4D0B-9A51-2E6B8F0D3C71}']
+    function Invoke(Sender, Args: Pointer): HResult; stdcall;
+  end;
+
+  /// Délégué WinRT générique : remplace une classe par délégué. TDelegate est
+  /// l'interface du délégué attendue par add_X (RoutedEventHandler,
+  /// TypedEventHandler_2__…) ; seul son GUID compte.
+  ///   Btn.add_Click(TWUIDelegate.New<RoutedEventHandler>(procedure begin … end, Alive));
+  ///   Elt.add_DragOver(TWUIDelegate.New<DragEventHandler, IDragEventArgs>(
+  ///     procedure(E: IDragEventArgs) begin … end, Alive));
+  /// Même comportement que TWUIProcHandler : AAlive, appel venu d'UI Automation
+  /// différé (variante sans argument), exception affichée au lieu de remonter dans WinUI.
+  TWUIDelegate = class(TWUIProcHandler, IInterface, IWUIDelegateInvoke)
+  private
+    FIid: TGUID;
+    FArgProc: TProc<IInspectable>;   // variante avec argument : reçoit args
+    constructor CreateFor(const AIid: TGUID; const AProc: TProc; const AArgProc: TProc<IInspectable>;
+      const AAlive: IWUIAlive);
+    class function Query<TDelegate: IInterface>(const AObj: IInterface): TDelegate; static;
+  public
+    function QueryInterface(const IID: TGUID; out Obj): HResult; stdcall;
+    function Invoke(Sender, Args: Pointer): HResult; stdcall;
+    /// Délégué qui appelle AProc (sender et args ignorés)
+    class function New<TDelegate: IInterface>(const AProc: TProc;
+      const AAlive: IWUIAlive = nil): TDelegate; overload; static;
+    /// Délégué qui appelle AProc avec args converti en TArg (nil si args ne le prend pas en charge)
+    class function New<TDelegate: IInterface; TArg: IInterface>(const AProc: TProc<TArg>;
+      const AAlive: IWUIAlive = nil): TDelegate; overload; static;
   end;
 
   /// EventHandler<Object> (Opened, Closed, Opening, LayoutUpdated…)
@@ -230,7 +264,7 @@ var
   // True une fois Microsoft.UI.Xaml.Application démarrée (OnLaunched atteint)
   WUIXamlRunning: Boolean = False;
 
-/// Initialise le thread en STA et charge le runtime Windows App SDK 1.8
+/// Initialise le thread en STA et charge le runtime Windows App SDK (WinUI.SdkVersion.inc)
 /// (DLL Bootstrap à côté de l'exe, sinon extraite des ressources). Application WinUI :
 /// le processus passe aussi en DPI Per-Monitor V2 (sauf îlots dans une application VCL).
 /// Un échec lève l'exception localisée (installation du runtime) à chaque appel.
@@ -245,6 +279,13 @@ procedure WUIRegisterRuntimeShutdown(const AProc: TProc);
 /// Vrai si le processus a une identité de package (application MSIX) : WinUI
 /// vient alors de la dépendance du manifeste, sans amorçage
 function WUIIsPackaged: Boolean;
+/// Vrai dans le processus de RAD Studio (paquets chargés par l'IDE). WinUI n'y démarre
+/// jamais : l'aperçu le rend dans son propre processus. WUIBootstrapRuntime lève alors
+/// une exception, au lieu de compter sur chaque test csDesigning.
+function WUIDesignHost: Boolean;
+/// Vrai si le processus tourne élevé (« Exécuter en tant qu'administrateur ») : cité
+/// dans le message d'échec de l'amorçage et dans les rapports de plantage
+function WUIIsElevated: Boolean;
 
 /// Démarre Microsoft.UI.Xaml.Application ; bloquant jusqu'à la fin de l'app.
 procedure WUIRunXamlApplication(const AOnLaunched: TWUILaunchedProc);
@@ -506,7 +547,11 @@ procedure WUIPropSetObj(const APropSet: IInspectable; const AKey: string; const 
 
 implementation
 
-{$R WinUI.Bootstrap.res}
+{$IFDEF WUI_SDK18}
+  {$R WinUI.Bootstrap18.res}   // DLL d'amorçage 1.8 (Redist\1.8)
+{$ELSE}
+  {$R WinUI.Bootstrap.res}     // DLL d'amorçage 2.x (Redist)
+{$ENDIF}
 
 uses
   Winapi.ActiveX,
@@ -526,12 +571,16 @@ const
     FR: 'Styles XAML : <ResourceDictionary> attendu';
     DE: 'XAML-Stile: <ResourceDictionary> erwartet';
     JA: 'XAML スタイル: <ResourceDictionary> が必要です');
+  sNoWinUIInIde: TXamlText = (
+    EN: 'WinUI does not start inside RAD Studio: use the XAML preview, or run the application';
+    FR: 'WinUI ne démarre pas dans RAD Studio : utilisez l''aperçu XAML ou lancez l''application';
+    DE: 'WinUI startet nicht in RAD Studio: XAML-Vorschau verwenden oder die Anwendung ausführen';
+    JA: 'WinUI は RAD Studio 内では起動しません。XAML プレビューを使用するか、アプリケーションを実行してください');
 
 const
-  WINDOWSAPPSDK_RELEASE_MAJORMINOR = $00010008; // Windows App SDK 1.8
+  {$I WinUI.SdkVersion.inc}
   MWMO_INPUTAVAILABLE = $0004;
   BOOTSTRAP_DLL = 'Microsoft.WindowsAppRuntime.Bootstrap.dll';
-  BOOTSTRAP_VERSION = '1.8.260222000';
 {$IFDEF CPUX64}
   BOOTSTRAP_RES = 'WINUI_BOOTSTRAP_X64';
   BOOTSTRAP_ARCH = 'x64';
@@ -826,7 +875,7 @@ type
   PWUIRectInt32 = ^TWUIRectInt32;
 
   // Microsoft.UI.Input.IInputNonClientPointerSource et ses statiques (absentes des
-  // unités WinRT de Delphi) : ordre de la table relevé dans Microsoft.UI.winmd (1.8)
+  // unités WinRT de Delphi) : ordre de la table relevé dans Microsoft.UI.winmd (1.8, identique en 2.7)
   IWUINonClientPointerSource = interface(IInspectable)
     ['{471732B4-3D07-5104-B192-EBACF71E86DF}']
     function get_DispatcherQueue(out Value: IInspectable): HRESULT; stdcall;
@@ -1124,22 +1173,41 @@ end;
 // Windows (anglais, français, allemand, japonais)
 function BootstrapErrorText: string;
 const
-  Url = 'https://aka.ms/windowsappsdk/1.8/latest/windowsappruntimeinstall-%1:s.exe';
+  Sdk = 'Windows App SDK ' + WINDOWSAPPSDK_RELEASE_NAME;
+  Url = WINDOWSAPPSDK_DOWNLOAD_URL;
 begin
+  // %0 : HRESULT ; %1 : architecture du runtime à installer (x86, x64)
   case GetUserDefaultUILanguage and $3FF of
     LANG_FRENCH:
-      Result := 'Impossible d''initialiser Windows App SDK 1.8 (HRESULT 0x%0:.8x).'#13#10 +
-        'Installez le runtime : ' + Url;
+      Result := 'Impossible d''initialiser ' + Sdk + ' (HRESULT 0x%0:.8x).'#13#10 +
+        'Installez le runtime (%1:s) : ' + Url;
     LANG_GERMAN:
-      Result := 'Windows App SDK 1.8 kann nicht initialisiert werden (HRESULT 0x%0:.8x).'#13#10 +
-        'Installieren Sie die Laufzeitumgebung: ' + Url;
+      Result := Sdk + ' kann nicht initialisiert werden (HRESULT 0x%0:.8x).'#13#10 +
+        'Installieren Sie die Laufzeitumgebung (%1:s): ' + Url;
     LANG_JAPANESE:
-      Result := 'Windows App SDK 1.8 を初期化できません (HRESULT 0x%0:.8x)。'#13#10 +
-        'ランタイムをインストールしてください: ' + Url;
+      Result := Sdk + ' を初期化できません (HRESULT 0x%0:.8x)。'#13#10 +
+        'ランタイム (%1:s) をインストールしてください: ' + Url;
   else
-    Result := 'Cannot initialize Windows App SDK 1.8 (HRESULT 0x%0:.8x).'#13#10 +
-      'Install the runtime: ' + Url;
+    Result := 'Cannot initialize ' + Sdk + ' (HRESULT 0x%0:.8x).'#13#10 +
+      'Install the runtime (%1:s): ' + Url;
   end;
+  // processus élevé (application, ou RAD Studio lancé en administrateur) : piste à
+  // vérifier en premier si le runtime est pourtant installé
+  if WUIIsElevated then
+    case GetUserDefaultUILanguage and $3FF of
+      LANG_FRENCH:
+        Result := Result + #13#10'Le programme tourne en administrateur : si le runtime est bien installé, ' +
+          'relancez-le sans élévation.';
+      LANG_GERMAN:
+        Result := Result + #13#10'Das Programm läuft als Administrator: Ist die Laufzeit installiert, ' +
+          'starten Sie es ohne Erhöhung neu.';
+      LANG_JAPANESE:
+        Result := Result + #13#10'プログラムは管理者として実行されています。ランタイムがインストール済みの場合は、' +
+          '昇格せずに再起動してください。';
+    else
+      Result := Result + #13#10'The program runs as administrator: if the runtime is installed, ' +
+        'restart it without elevation.';
+    end;
 end;
 
 function WUIIsPackaged: Boolean;
@@ -1148,6 +1216,30 @@ var
 begin
   Len := 0;
   Result := GetCurrentPackageFullName(Len, nil) <> APPMODEL_ERROR_NO_PACKAGE;
+end;
+
+function WUIDesignHost: Boolean;
+begin
+  // designideNNN.bpl (cœur du concepteur de fiches) n'est chargé que par RAD Studio,
+  // avant tout paquet de conception ; jamais par une application, même en paquets
+  Result := GetModuleHandle(PChar(Format('designide%d.bpl', [Round(RTLVersion * 10)]))) <> 0;
+end;
+
+function WUIIsElevated: Boolean;
+var
+  Token: THandle;
+  Elevation: DWORD;   // TOKEN_ELEVATION.TokenIsElevated
+  Len: DWORD;
+begin
+  Result := False;
+  if not OpenProcessToken(GetCurrentProcess, TOKEN_QUERY, Token) then
+    Exit;
+  try
+    Result := GetTokenInformation(Token, TokenElevation, @Elevation, SizeOf(Elevation), Len) and
+      (Elevation <> 0);
+  finally
+    CloseHandle(Token);
+  end;
 end;
 
 var
@@ -1166,6 +1258,9 @@ begin
   // recommence (et relève le même message localisé), au lieu de croire le runtime chargé
   if GBootstrapDone then
     Exit;
+  // garantie centrale : un test csDesigning oublié ne démarre pas WinUI dans l'IDE
+  if WUIDesignHost then
+    raise EInvalidOperation.Create(XT(sNoWinUIInIde));
 
   if not GComReady then
   begin
@@ -1188,7 +1283,7 @@ begin
   end;
 
   // Application packagée (MSIX) : le manifeste déclare la dépendance au framework
-  // Microsoft.WindowsAppRuntime.1.8, que Windows relie au processus dès le
+  // Microsoft.WindowsAppRuntime.<version>, que Windows relie au processus dès le
   // lancement. L'amorçage dynamique est alors inutile.
   if WUIIsPackaged then
   begin
@@ -1207,7 +1302,7 @@ begin
     @Init := GetProcAddress(Lib, 'MddBootstrapInitialize');
     if not Assigned(Init) then
       RaiseLastOSError;
-    HR := Init(WINDOWSAPPSDK_RELEASE_MAJORMINOR, nil, 0);
+    HR := Init(WINDOWSAPPSDK_RELEASE_MAJORMINOR, nil, WINDOWSAPPSDK_MIN_VERSION);
     if Failed(HR) then
       raise EOSError.CreateFmt(BootstrapErrorText, [HR, BOOTSTRAP_ARCH]);
   except
@@ -2789,6 +2884,68 @@ begin
   end;
 end;
 
+{ TWUIDelegate }
+
+constructor TWUIDelegate.CreateFor(const AIid: TGUID; const AProc: TProc;
+  const AArgProc: TProc<IInspectable>; const AAlive: IWUIAlive);
+begin
+  inherited Create(AProc, AAlive);
+  FIid := AIid;
+  FArgProc := AArgProc;
+end;
+
+function TWUIDelegate.QueryInterface(const IID: TGUID; out Obj): HResult;
+begin
+  // l'interface du délégué demandée par WinRT : la table d'IWUIDelegateInvoke (Invoke en 4e position)
+  if IsEqualGUID(IID, FIid) then
+    Result := inherited QueryInterface(IWUIDelegateInvoke, Obj)
+  else
+    Result := inherited QueryInterface(IID, Obj);
+end;
+
+function TWUIDelegate.Invoke(Sender, Args: Pointer): HResult;
+begin
+  Result := S_OK;
+  if not Assigned(FArgProc) then
+  begin
+    Fire;
+    Exit;
+  end;
+  if (FAlive <> nil) and not FAlive.IsAlive then
+    Exit;
+  try
+    FArgProc(IInspectable(Args));
+  except
+    on E: Exception do
+      WUIShowException(E);
+  end;
+end;
+
+class function TWUIDelegate.Query<TDelegate>(const AObj: IInterface): TDelegate;
+begin
+  if not Supports(AObj, GetTypeData(TypeInfo(TDelegate))^.Guid, Result) then
+    raise EIntfCastError.CreateFmt('TWUIDelegate: %s', [GetTypeName(TypeInfo(TDelegate))]);
+end;
+
+class function TWUIDelegate.New<TDelegate>(const AProc: TProc; const AAlive: IWUIAlive): TDelegate;
+begin
+  Result := Query<TDelegate>(TWUIDelegate.CreateFor(GetTypeData(TypeInfo(TDelegate))^.Guid, AProc, nil, AAlive));
+end;
+
+class function TWUIDelegate.New<TDelegate, TArg>(const AProc: TProc<TArg>; const AAlive: IWUIAlive): TDelegate;
+begin
+  var ArgIid := GetTypeData(TypeInfo(TArg))^.Guid;
+  Result := Query<TDelegate>(TWUIDelegate.CreateFor(GetTypeData(TypeInfo(TDelegate))^.Guid, nil,
+    procedure(A: IInspectable)
+    var
+      Arg: TArg;
+    begin
+      if (A = nil) or not Supports(A, ArgIid, Arg) then
+        Arg := Default(TArg);
+      AProc(Arg);
+    end, AAlive));
+end;
+
 { TWUIEventHandler }
 
 procedure TWUIEventHandler.Invoke(sender: IInspectable; args: IInspectable);
@@ -2883,8 +3040,10 @@ end;
 
 initialization
   // WinUI exige un thread STA : la RTL initialise WinRT (InitProc, Application.Initialize)
-  // directement en STA, plutôt qu'en MTA puis refait (voir WUIBootstrapInitialize)
-  System.Win.WinRT.RoInitType := RO_INIT_SINGLETHREADED;
+  // directement en STA, plutôt qu'en MTA puis refait (voir WUIBootstrapInitialize).
+  // Pas dans l'IDE : réglage global de la RTL partagée avec les autres paquets.
+  if not WUIDesignHost then
+    System.Win.WinRT.RoInitType := RO_INIT_SINGLETHREADED;
 
 finalization
   GIslandsShutdownProcs := nil;

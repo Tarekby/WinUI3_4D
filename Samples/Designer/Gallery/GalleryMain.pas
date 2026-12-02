@@ -74,6 +74,9 @@ type
     sbSave: TWUISplitButton;
     hlDocs: TWUIHyperlink;
     lblCmdLog: TWUILabel;
+    pnlBackdrop: TWUIPanel;
+    lblBackdrop: TWUILabel;
+    lblBackdropDesc: TWUILabel;
     pgCollections: TWUIPanel;
     lblCollections: TWUILabel;
     bcPath: TWUIBreadcrumbBar;

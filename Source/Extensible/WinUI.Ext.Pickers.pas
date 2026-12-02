@@ -192,31 +192,9 @@ type
     procedure Invoke(sender: IInspectable; e: IItemClickEventArgs); safecall;
   end;
 
-  TLkCharHandler = class(TWUIProcHandler<Input_ICharacterReceivedRoutedEventArgs>,
-    TypedEventHandler_2__IUIElement__Input_ICharacterReceivedRoutedEventArgs)
-  public
-    procedure Invoke(sender: IUIElement; args: Input_ICharacterReceivedRoutedEventArgs); safecall;
-  end;
-
-  TDrDatesHandler = class(TWUIProcHandler<ICalendarViewSelectedDatesChangedEventArgs>,
-    TypedEventHandler_2__ICalendarView__ICalendarViewSelectedDatesChangedEventArgs)
-  public
-    procedure Invoke(sender: ICalendarView; args: ICalendarViewSelectedDatesChangedEventArgs); safecall;
-  end;
-
 procedure TLkItemClickHandler.Invoke(sender: IInspectable; e: IItemClickEventArgs);
 begin
   Fire(e.ClickedItem);
-end;
-
-procedure TLkCharHandler.Invoke(sender: IUIElement; args: Input_ICharacterReceivedRoutedEventArgs);
-begin
-  Fire(args);
-end;
-
-procedure TDrDatesHandler.Invoke(sender: ICalendarView; args: ICalendarViewSelectedDatesChangedEventArgs);
-begin
-  Fire(args);
 end;
 
 function FindPart(const ARoot: IFrameworkElement; const AName, ASuffix: string): IInspectable;
@@ -479,7 +457,7 @@ begin
     begin
       BoxKeyDown(E);
     end, FAlive));
-  (FBox as IUIElement).add_CharacterReceived(TLkCharHandler.Create(
+  (FBox as IUIElement).add_CharacterReceived(TWUIDelegate.New<TypedEventHandler_2__IUIElement__Input_ICharacterReceivedRoutedEventArgs, Input_ICharacterReceivedRoutedEventArgs>(
     procedure(E: Input_ICharacterReceivedRoutedEventArgs)
     begin
       BoxCharacter(E);
@@ -901,7 +879,7 @@ begin
     begin
       FPending := 0;
     end, FAlive));
-  FCalendar.add_SelectedDatesChanged(TDrDatesHandler.Create(
+  FCalendar.add_SelectedDatesChanged(TWUIDelegate.New<TypedEventHandler_2__ICalendarView__ICalendarViewSelectedDatesChangedEventArgs, ICalendarViewSelectedDatesChangedEventArgs>(
     procedure(E: ICalendarViewSelectedDatesChangedEventArgs)
     begin
       DatesChanged(E);

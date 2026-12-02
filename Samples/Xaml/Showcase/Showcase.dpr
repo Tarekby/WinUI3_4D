@@ -4,24 +4,11 @@
 // WinUI 3, written in XAML (one main window, a second window, eleven pages and a
 // shared style dictionary).
 
-{$R 'ShellWindow.res' 'ShellWindow.rc'}
-{$R 'AboutWindow.res' 'AboutWindow.rc'}
-{$R 'HomePage.res' 'HomePage.rc'}
-{$R 'ControlsPage.res' 'ControlsPage.rc'}
-{$R 'CustomersPage.res' 'CustomersPage.rc'}
-{$R 'CustomerPage.res' 'CustomerPage.rc'}
-{$R 'CollectionsPage.res' 'CollectionsPage.rc'}
-{$R 'DialogsPage.res' 'DialogsPage.rc'}
-{$R 'SettingsPage.res' 'SettingsPage.rc'}
-{$R 'StylesPage.res' 'StylesPage.rc'}
-{$R 'Styles.res' 'Styles.rc'}
-{$R 'MotionPage.res' 'MotionPage.rc'}
-{$R 'TransferPage.res' 'TransferPage.rc'}
-{$R 'ExtensionsPage.res' 'ExtensionsPage.rc'}
-{$R 'DataGridPage.res' 'DataGridPage.rc'}
+{$R 'Styles.xaml.res'}
 
 uses
   WinUI.Xaml.Runtime,
+  WinUI.CrashReport,   // rapport et minidump si l'application plante
   AppModel in 'AppModel.pas',
   ShellWindow in 'ShellWindow.pas',
   AboutWindow in 'AboutWindow.pas',
@@ -36,6 +23,7 @@ uses
   ExtensionsPage in 'ExtensionsPage.pas',   // extensions (Source\Extensible)
   WinUI.Ext.XamlCombos,
   WinUI.Ext.XamlPickers,
+  WinUI.Ext.XamlComboEx,
   DataGridPage in 'DataGridPage.pas',       // data grid (extension)
   WinUI.Ext.XamlDataGrid,
   MotionPage in 'MotionPage.pas',

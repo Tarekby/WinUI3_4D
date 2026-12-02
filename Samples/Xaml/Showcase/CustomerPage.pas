@@ -28,6 +28,8 @@ type
 
 implementation
 
+{$R *.xaml.res}
+
 uses
   AppModel;
 

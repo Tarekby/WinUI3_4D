@@ -427,8 +427,8 @@ begin
   end;
 end;
 
-// Proposition de la complétion commune (XamlCompletionItems : mêmes listes que l'éditeur
-// XAML Monaco et l'aperçu) -> symbole du Code Insight : colonne de gauche (ClassText) et
+// Proposition de la complétion commune (XamlCompletionItems, testée hors de l'IDE)
+// -> symbole du Code Insight : colonne de gauche (ClassText) et
 // icône (Flags) selon la sorte de proposition et le contexte AContext
 function SymbolOf(const AItem: TXamlCompletionItem; AContext: TXamlCompletionKind): TXamlSymbol;
 begin

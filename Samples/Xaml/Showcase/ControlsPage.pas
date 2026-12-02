@@ -56,6 +56,8 @@ type
 
 implementation
 
+{$R *.xaml.res}
+
 const
   Fruits: array[0..11] of string = ('Apple', 'Apricot', 'Avocado', 'Banana', 'Blackberry',
     'Blueberry', 'Cherry', 'Grape', 'Lemon', 'Mango', 'Orange', 'Strawberry');

@@ -92,6 +92,7 @@ implementation
 {$ENDIF}
 
 uses
+  WinUI.Controls.Base,   // expansion inline de TWUIControl.IsLive (sinon H2443)
   System.IOUtils,
   System.Win.WinRT,
   Winapi.Foundation,
@@ -102,7 +103,7 @@ uses
   WinUI.Interop;
 
 const
-  WEBVIEW2_SDK_VERSION = '1.0.3179.45';
+  WEBVIEW2_SDK_VERSION = '1.0.3719.77';
   {$IFDEF WIN64}
   WEBVIEW2_ARCH = 'x64';
   {$ELSE}
@@ -359,16 +360,6 @@ begin
     (Peer as IWebView2).put_Source(TUri.CreateUri(TWindowsString(AURL)));
 end;
 
-type
-  TActionDoneHandler = class(TWUIProcHandler, AsyncActionCompletedHandler)
-  public
-    procedure Invoke(asyncInfo: IAsyncAction; asyncStatus: AsyncStatus); safecall;
-  end;
-
-procedure TActionDoneHandler.Invoke(asyncInfo: IAsyncAction; asyncStatus: AsyncStatus);
-begin
-  Fire;
-end;
 
 // Le moteur (CoreWebView2) se crée de façon asynchrone : sans moteur, la page est
 // affichée dès qu'il est prêt (aucune attente bloquante)
@@ -405,7 +396,7 @@ begin
     Exit;
   end;
   FEnsuring := True;
-  W.EnsureCoreWebView2Async.put_Completed(TActionDoneHandler.Create(
+  W.EnsureCoreWebView2Async.put_Completed(TWUIDelegate.New<AsyncActionCompletedHandler>(
     procedure
     begin
       FEnsuring := False;

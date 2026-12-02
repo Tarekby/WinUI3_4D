@@ -26,6 +26,8 @@ type
 
 implementation
 
+{$R *.xaml.res}
+
 procedure TComboWindow.Loaded;
 begin
   cbTags.OnChange := TagsChanged;

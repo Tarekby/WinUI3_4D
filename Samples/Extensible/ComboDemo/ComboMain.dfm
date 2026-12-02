@@ -2,7 +2,7 @@ object frmCombo: TfrmCombo
   Left = 0
   Top = 0
   Caption = 'Extensible ComboBoxes'
-  ClientHeight = 420
+  ClientHeight = 610
   ClientWidth = 760
   Color = 15987699
   Font.Charset = DEFAULT_CHARSET
@@ -77,9 +77,56 @@ object frmCombo: TfrmCombo
     TextHint = 'Choose cities'
     OnChange = mcbTagsChange
   end
-  object btnSelect: TWUIButton
+  object cbxCity: TWUIComboBoxEx
     Left = 24
     Top = 248
+    Width = 300
+    Height = 60
+    Editable = True
+    Header = 'City (ComboBoxEx: groups, icons, search)'
+    SearchMode = smContains
+    TextHint = 'Type part of a name'
+    OnChange = cbxChange
+  end
+  object cbxStatus: TWUIComboBoxEx
+    Left = 360
+    Top = 248
+    Width = 300
+    Height = 60
+    Header = 'Status (ComboBoxEx: icons)'
+    ItemsEx = <
+      item
+        Caption = 'To do'
+        Glyph = 'Clock'
+      end
+      item
+        Caption = 'In progress'
+        Glyph = 'Sync'
+      end
+      item
+        Caption = 'Done'
+        Glyph = 'Accept'
+      end
+      item
+        Caption = 'Blocked'
+        Glyph = 'Important'
+      end>
+    ItemIndex = 1
+    OnChange = cbxChange
+  end
+  object cbxPeople: TWUIComboBoxEx
+    Left = 24
+    Top = 336
+    Width = 300
+    Height = 60
+    Header = 'Assigned to (ComboBoxEx: round pictures)'
+    ImageSize = 40
+    ImageShape = imCircle
+    OnChange = cbxChange
+  end
+  object btnSelect: TWUIButton
+    Left = 24
+    Top = 424
     Width = 140
     Height = 32
     Caption = 'Select all tags'
@@ -87,7 +134,7 @@ object frmCombo: TfrmCombo
   end
   object btnClear: TWUIButton
     Left = 180
-    Top = 248
+    Top = 424
     Width = 140
     Height = 32
     Caption = 'Clear everything'
@@ -95,7 +142,7 @@ object frmCombo: TfrmCombo
   end
   object lblStatus: TWUILabel
     Left = 24
-    Top = 304
+    Top = 480
     Width = 712
     Height = 60
     Caption = 'Status'

@@ -287,6 +287,7 @@ type
 implementation
 
 uses
+  WinUI.Controls.Base,   // expansion inline de TWUIControl.IsLive (sinon H2443)
   System.Math,
   System.StrUtils,
   System.DateUtils,
@@ -317,59 +318,6 @@ var
 begin
   C := ColorToRGB(AColor);
   Result := Format('#%.2x%.2x%.2x%.2x', [AAlpha, GetRValue(C), GetGValue(C), GetBValue(C)]);
-end;
-
-type
-  TColorChangedHandler = class(TWUIProcHandler, TypedEventHandler_2__IColorPicker__IColorChangedEventArgs)
-  public
-    procedure Invoke(sender: IColorPicker; args: IColorChangedEventArgs); safecall;
-  end;
-
-  TCalendarChangedHandler = class(TWUIProcHandler,
-    TypedEventHandler_2__ICalendarView__ICalendarViewSelectedDatesChangedEventArgs)
-  public
-    procedure Invoke(sender: ICalendarView; args: ICalendarViewSelectedDatesChangedEventArgs); safecall;
-  end;
-
-  TTipButtonHandler = class(TWUIProcHandler, TypedEventHandler_2__ITeachingTip__IInspectable)
-  public
-    procedure Invoke(sender: ITeachingTip; args: IInspectable); safecall;
-  end;
-
-  TTipClosedHandler = class(TWUIProcHandler, TypedEventHandler_2__ITeachingTip__ITeachingTipClosedEventArgs)
-  public
-    procedure Invoke(sender: ITeachingTip; args: ITeachingTipClosedEventArgs); safecall;
-  end;
-
-  TSelectorBarHandler = class(TWUIProcHandler,
-    TypedEventHandler_2__ISelectorBar__ISelectorBarSelectionChangedEventArgs)
-  public
-    procedure Invoke(sender: ISelectorBar; args: ISelectorBarSelectionChangedEventArgs); safecall;
-  end;
-
-procedure TColorChangedHandler.Invoke(sender: IColorPicker; args: IColorChangedEventArgs);
-begin
-  Fire;
-end;
-
-procedure TCalendarChangedHandler.Invoke(sender: ICalendarView; args: ICalendarViewSelectedDatesChangedEventArgs);
-begin
-  Fire;
-end;
-
-procedure TTipButtonHandler.Invoke(sender: ITeachingTip; args: IInspectable);
-begin
-  Fire;
-end;
-
-procedure TTipClosedHandler.Invoke(sender: ITeachingTip; args: ITeachingTipClosedEventArgs);
-begin
-  Fire;
-end;
-
-procedure TSelectorBarHandler.Invoke(sender: ISelectorBar; args: ISelectorBarSelectionChangedEventArgs);
-begin
-  Fire;
 end;
 
 { TWUIColorPicker }
@@ -406,7 +354,7 @@ end;
 
 procedure TWUIColorPicker.PeerCreated;
 begin
-  (Peer as IColorPicker).add_ColorChanged(TColorChangedHandler.Create(
+  (Peer as IColorPicker).add_ColorChanged(TWUIDelegate.New<TypedEventHandler_2__IColorPicker__IColorChangedEventArgs>(
     procedure
     var
       C: TColor;
@@ -685,7 +633,7 @@ begin
   ApplyRange;
   if FDate <> 0 then
     SetDate(FDate);
-  (Peer as ICalendarView).add_SelectedDatesChanged(TCalendarChangedHandler.Create(
+  (Peer as ICalendarView).add_SelectedDatesChanged(TWUIDelegate.New<TypedEventHandler_2__ICalendarView__ICalendarViewSelectedDatesChangedEventArgs>(
     procedure
     var
       Dates: TArray<TDate>;
@@ -985,19 +933,19 @@ begin
   FPeerXaml := Xaml;
   ((Panel as IPanel).Children as IVector_1__IUIElement).Append(FPeer as IUIElement);
   FHostPanel := Panel;
-  (FPeer as ITeachingTip).add_ActionButtonClick(TTipButtonHandler.Create(
+  (FPeer as ITeachingTip).add_ActionButtonClick(TWUIDelegate.New<TypedEventHandler_2__ITeachingTip__IInspectable>(
     procedure
     begin
       if Assigned(FOnActionClick) then
         FOnActionClick(Self);
     end, FAlive));
-  (FPeer as ITeachingTip).add_CloseButtonClick(TTipButtonHandler.Create(
+  (FPeer as ITeachingTip).add_CloseButtonClick(TWUIDelegate.New<TypedEventHandler_2__ITeachingTip__IInspectable>(
     procedure
     begin
       if Assigned(FOnCloseClick) then
         FOnCloseClick(Self);
     end, FAlive));
-  (FPeer as ITeachingTip).add_Closed(TTipClosedHandler.Create(
+  (FPeer as ITeachingTip).add_Closed(TWUIDelegate.New<TypedEventHandler_2__ITeachingTip__ITeachingTipClosedEventArgs>(
     procedure
     begin
       if Assigned(FOnClosed) then
@@ -1123,7 +1071,7 @@ begin
     begin
       FLoaded := True;
     end, Alive));
-  (Peer as ISelectorBar).add_SelectionChanged(TSelectorBarHandler.Create(
+  (Peer as ISelectorBar).add_SelectionChanged(TWUIDelegate.New<TypedEventHandler_2__ISelectorBar__ISelectorBarSelectionChangedEventArgs>(
     procedure
     begin
       FItemIndex := GetItemIndex;

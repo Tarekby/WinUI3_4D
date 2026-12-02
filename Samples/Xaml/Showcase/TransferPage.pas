@@ -33,6 +33,8 @@ type
 
 implementation
 
+{$R *.xaml.res}
+
 procedure TTransferPage.Loaded;
 begin
   // the page can be freed (not cached): handlers abandoned after that

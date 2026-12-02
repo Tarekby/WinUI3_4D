@@ -88,6 +88,7 @@ end;
 // l'aperçu, un autre processus)
 procedure OpenInEditor(const AFile: string);
 begin
+  XamlCodeRequested;   // une unité ouverte ainsi montre son code, pas la Conception
   (BorlandIDEServices as IOTAActionServices).OpenFile(AFile);
   var View := (BorlandIDEServices as IOTAEditorServices).TopView;
   if (View = nil) or (View.GetEditWindow = nil) then

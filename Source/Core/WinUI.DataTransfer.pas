@@ -79,16 +79,6 @@ uses
   System.Classes, Winapi.Windows, Winapi.ApplicationModel.DataTransfer;
 
 type
-  TWUIDragHandler = class(TWUIProcHandler<IDragEventArgs>, DragEventHandler)
-  public
-    procedure Invoke(sender: IInspectable; e: IDragEventArgs); safecall;
-  end;
-
-  TWUIDragStartingHandler = class(TWUIProcHandler<IDragStartingEventArgs>,
-    TypedEventHandler_2__IUIElement__IDragStartingEventArgs)
-  public
-    procedure Invoke(sender: IUIElement; args: IDragStartingEventArgs); safecall;
-  end;
 
   /// Presse-papiers changé : levé sur un fil quelconque, d'où l'objet agile
   TWUIClipboardHandler = class(TInterfacedObject, EventHandler_1__IInspectable, IWUIAgileObject)
@@ -109,16 +99,6 @@ end;
 function TWUIDataContent.HasFiles: Boolean;
 begin
   Result := Files <> nil;
-end;
-
-procedure TWUIDragHandler.Invoke(sender: IInspectable; e: IDragEventArgs);
-begin
-  Fire(e);
-end;
-
-procedure TWUIDragStartingHandler.Invoke(sender: IUIElement; args: IDragStartingEventArgs);
-begin
-  Fire(args);
 end;
 
 procedure TWUIClipboardHandler.Invoke(sender: IInspectable; args: IInspectable);
@@ -229,7 +209,7 @@ begin
   if AElement = nil then
     Exit;
   AElement.AllowDrop := True;
-  AElement.add_DragOver(TWUIDragHandler.Create(
+  AElement.add_DragOver(TWUIDelegate.New<DragEventHandler, IDragEventArgs>(
     procedure(E: IDragEventArgs)
     begin
       var View := E.DataView;
@@ -251,7 +231,7 @@ begin
         E.AcceptedOperation := DataPackageOperation.None;
       E.Handled := True;
     end, AAlive));
-  AElement.add_Drop(TWUIDragHandler.Create(
+  AElement.add_Drop(TWUIDelegate.New<DragEventHandler, IDragEventArgs>(
     procedure(E: IDragEventArgs)
     begin
       E.Handled := True;
@@ -285,7 +265,7 @@ begin
   if AElement = nil then
     Exit;
   AElement.CanDrag := True;
-  AElement.add_DragStarting(TWUIDragStartingHandler.Create(
+  AElement.add_DragStarting(TWUIDelegate.New<TypedEventHandler_2__IUIElement__IDragStartingEventArgs, IDragStartingEventArgs>(
     procedure(E: IDragStartingEventArgs)
     begin
       var Text := '';

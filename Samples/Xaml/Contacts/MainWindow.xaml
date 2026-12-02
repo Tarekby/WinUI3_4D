@@ -28,7 +28,7 @@
         <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
             <AutoSuggestBox x:Name="txtSearch" PlaceholderText="Rechercher" Width="280"
                             QueryIcon="Find" TextChanged="txtSearch_TextChanged" />
-            <Button x:Name="btnAdd" Content="Ajouter" Style="{ThemeResource AccentButtonStyle}"
+            <Button AutomationProperties.AutomationId="btnAdd" Content="Ajouter" Style="{ThemeResource AccentButtonStyle}"
                     Click="btnAdd_Click" />
             <ToggleSwitch x:Name="tsFavorites" OnContent="Favoris" OffContent="Tous"
                           Toggled="tsFavorites_Toggled" />

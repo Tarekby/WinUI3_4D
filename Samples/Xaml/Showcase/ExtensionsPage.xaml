@@ -5,7 +5,7 @@
     xmlns:wui="using:WinUIForDelphi"
     NavigationCacheMode="Required">
 
-    <!-- Components of Source\Extensible (unit WinUI.Ext.XamlCombos in Showcase.dpr):
+    <!-- Components of Source\Extensible (units WinUI.Ext.XamlCombos, WinUI.Ext.XamlComboEx… in Showcase.dpr):
          an attached property on a native ComboBox, and a tag of the kit expanded into
          native XAML when the page is loaded -->
     <ScrollViewer>
@@ -28,6 +28,34 @@
                         <x:String>Germany</x:String>
                         <x:String>Japan</x:String>
                     </ComboBox>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="ComboBox with icons, groups and search" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock Text="&lt;wui:ComboBoxEx&gt;: a native ComboBox whose items have an icon or an image (also shown in the closed box) and a group. Editable, the list keeps the items that contain the typed text (SearchMode=&quot;Contains&quot;). Field of the page: TXamlComboBoxEx."
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="16">
+                        <wui:ComboBoxEx x:Name="cbxCity" Header="City" PlaceholderText="Type part of a name"
+                                        IsEditable="True" SearchMode="Contains" Width="280">
+                            <x:String>Amsterdam;Europe;&#xE909;</x:String>
+                            <x:String>Berlin;Europe;&#xE909;</x:String>
+                            <x:String>Lisbon;Europe;&#xE909;</x:String>
+                            <x:String>Madrid;Europe;&#xE909;</x:String>
+                            <x:String>Milan;Europe;&#xE909;</x:String>
+                            <x:String>Paris;Europe;&#xE909;</x:String>
+                            <x:String>Kyoto;Asia;&#xE774;</x:String>
+                            <x:String>Osaka;Asia;&#xE774;</x:String>
+                            <x:String>Seoul;Asia;&#xE774;</x:String>
+                            <x:String>Tokyo;Asia;&#xE774;</x:String>
+                            <x:String>Montreal;Americas;&#xE707;</x:String>
+                            <x:String>New York;Americas;&#xE707;</x:String>
+                            <x:String>Rio de Janeiro;Americas;&#xE707;</x:String>
+                        </wui:ComboBoxEx>
+                        <wui:ComboBoxEx x:Name="cbxStatus" Header="Status" SelectedIndex="1" Width="220"
+                                        Items="To do;;E823|In progress;;E895|Done;;E73E|Blocked;;E7BA" />
+                    </StackPanel>
                 </StackPanel>
             </Border>
 
@@ -80,7 +108,7 @@
                     <TextBlock Text="Lookup and date range" Style="{StaticResource SubtitleTextBlockStyle}" />
                     <TextBlock Text="&lt;wui:LookupComboBox&gt;: several columns, a key distinct from the displayed text (KeyValue=&quot;{Binding Country, Mode=TwoWay}&quot;); type in the closed box to search. &lt;wui:DateRangePicker&gt;: the first day, then the last one, in a native CalendarView; StartDate and EndDate bound to TDateTime properties."
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
-                    <wui:LookupComboBox x:Name="lcbCountry" Header="Country" PlaceholderText="Type to search"
+                    <wui:LookupComboBox Header="Country" PlaceholderText="Type to search"
                                         ColumnTitles="Country;Capital;Code" KeyValue="{Binding Country, Mode=TwoWay}" Width="360">
                         <x:String>US=United States;Washington;US</x:String>
                         <x:String>CA=Canada;Ottawa;CA</x:String>
@@ -95,7 +123,7 @@
                         <x:String>AU=Australia;Canberra;AU</x:String>
                         <x:String>MA=Morocco;Rabat;MA</x:String>
                     </wui:LookupComboBox>
-                    <wui:DateRangePicker x:Name="drpStay" Header="Stay" PlaceholderText="Choose your dates"
+                    <wui:DateRangePicker Header="Stay" PlaceholderText="Choose your dates"
                                          StartDate="{Binding StayFrom, Mode=TwoWay}" EndDate="{Binding StayTo, Mode=TwoWay}"
                                          Width="360" />
                     <TextBlock Text="{Binding Summary}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"

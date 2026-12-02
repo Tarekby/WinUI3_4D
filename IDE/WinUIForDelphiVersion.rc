@@ -1,0 +1,28 @@
+/* Généré par Tools\version-rc.ps1 depuis Source\Core\WinUI.Version.pas : ne pas modifier.
+   Valeurs de winver.h, absent pour brcc32 : 0x3F VS_FFI_FILEFLAGSMASK, 0x4 VOS__WINDOWS32, 0x2 VFT_DLL */
+1 VERSIONINFO
+FILEVERSION 1,0,0,0
+PRODUCTVERSION 1,0,0,0
+FILEFLAGSMASK 0x3F
+FILEFLAGS 0x0
+FILEOS 0x4
+FILETYPE 0x2
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "CompanyName", "WinUI for Delphi contributors\0"
+      VALUE "FileDescription", "WinUI for Delphi - WinUI 3 for Delphi\0"
+      VALUE "FileVersion", "1.0.0\0"
+      VALUE "ProductName", "WinUI for Delphi\0"
+      VALUE "ProductVersion", "1.0.0\0"
+      VALUE "LegalCopyright", "Copyright (c) 2026 WinUI for Delphi contributors. Mozilla Public License 2.0\0"
+      VALUE "Comments", "Mozilla Public License 2.0 (https://mozilla.org/MPL/2.0/)\0"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0409, 1200
+  END
+END

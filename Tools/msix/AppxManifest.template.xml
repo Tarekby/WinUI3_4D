@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Modèle de manifeste MSIX d'une application WinUI for Delphi / WinUI for Delphi (rempli par make-msix.ps1).
+     Jetons : $(Name) $(Publisher) $(Version) $(Arch) $(Display) $(PublisherDisplay)
+              $(Description) $(Exe) $(RuntimeName) $(RuntimeMinVersion) $(Clsid)
+     Le bloc NOTIFICATIONS n'est gardé qu'avec -Notifications (TWUINotification) :
+     sans lui, l'enregistrement des notifications échoue (E_FAIL) en mode packagé. -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+         xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+         IgnorableNamespaces="uap rescap com desktop">
+  <Identity Name="$(Name)" Publisher="$(Publisher)" Version="$(Version)" ProcessorArchitecture="$(Arch)"/>
+  <Properties>
+    <DisplayName>$(Display)</DisplayName>
+    <PublisherDisplayName>$(PublisherDisplay)</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0"/>
+    <!-- runtime Windows App SDK : remplace l'amorçage (DLL Bootstrap) d'une application non packagée -->
+    <PackageDependency Name="$(RuntimeName)" MinVersion="$(RuntimeMinVersion)"
+      Publisher="CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"/>
+  </Dependencies>
+  <Resources><Resource Language="en-us"/></Resources>
+  <Applications>
+    <Application Id="App" Executable="$(Exe)" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="$(Display)" Description="$(Description)" BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png"/>
+      <!--NOTIFICATIONS-->
+      <Extensions>
+        <desktop:Extension Category="windows.toastNotificationActivation">
+          <desktop:ToastNotificationActivation ToastActivatorCLSID="$(Clsid)"/>
+        </desktop:Extension>
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:ExeServer Executable="$(Exe)" Arguments="----AppNotificationActivated:" DisplayName="$(Display)">
+              <com:Class Id="$(Clsid)"/>
+            </com:ExeServer>
+          </com:ComServer>
+        </com:Extension>
+      </Extensions>
+      <!--/NOTIFICATIONS-->
+    </Application>
+  </Applications>
+  <Capabilities><rescap:Capability Name="runFullTrust"/></Capabilities>
+</Package>

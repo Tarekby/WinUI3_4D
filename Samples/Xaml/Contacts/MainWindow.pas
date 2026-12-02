@@ -14,7 +14,6 @@ type
   TMainWindow = class(TXamlWindow)
   private
     txtSearch: TXAutoSuggestBox;
-    btnAdd: TXButton;
     tsFavorites: TXToggleSwitch;
     lvContacts: TXListView;
     info: TXInfoBar;
@@ -35,6 +34,8 @@ type
   end;
 
 implementation
+
+{$R *.xaml.res}
 
 procedure TMainWindow.Loaded;
 begin

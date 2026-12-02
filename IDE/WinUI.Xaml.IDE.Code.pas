@@ -7,8 +7,9 @@ unit WinUI.Xaml.IDE.Code;
 // Expert WinUI for Delphi : création et synchronisation du code.
 //  - Fichier > Nouveau > Autre > WinUI for Delphi :
 //      « Application WinUI XAML » : projet dont la fenêtre principale est MainWindow ;
-//      « Fenêtre XAML » : Nom.xaml, Nom.pas (classe TNom) et Nom.rc (ressource du
-//      XAML) ajoutés au projet actif.
+//      « Fenêtre XAML » : Nom.xaml et Nom.pas (classe TNom) ajoutés au projet actif.
+//  - Ressource du XAML : avant chaque compilation, Nom.xaml.res est généré dans le
+//    dossier des .dcu ; l'unité le lie par {$R *.xaml.res}, comme {$R *.dfm} (pas de .rc).
 //  - Voir > Synchroniser le code XAML : complète le code-behind du .xaml (ou du .pas)
 //    actif : champs des éléments nommés, méthodes des gestionnaires (WinUI.Xaml.CodeGen).
 //    Les ajouts passent par l'éditeur (une seule annulation), rien n'est retiré.
@@ -45,8 +46,9 @@ implementation
 
 uses
   Winapi.Windows, System.SysUtils, System.Classes, System.StrUtils, System.IOUtils,
-  System.RegularExpressions, System.Generics.Collections, Vcl.Dialogs, Vcl.Menus, Vcl.Forms, Vcl.Controls, Vcl.ExtCtrls,
-  WinUI.Xaml.CodeGen, WinUI.Xaml.Loader, WinUI.Xaml.IDE, WinUI.Xaml.IDE.Buffer, WinUI.Xaml.Lang;
+  System.RegularExpressions, System.Generics.Collections, System.Win.Registry, Vcl.Dialogs, Vcl.Menus, Vcl.Forms,
+  Vcl.Controls, Vcl.ExtCtrls, WinUI.Xaml.CodeGen, WinUI.Xaml.Lint, WinUI.Xaml.Loader, WinUI.Xaml.IDE,
+  WinUI.Xaml.IDE.Buffer, WinUI.Xaml.Lang;
 
 {$I WinUI.Paths.inc} // const WUISourceDirs (généré par build-packages.bat)
 
@@ -86,10 +88,10 @@ const
     DE: '"%s" ist kein gültiger Delphi-Programmname.';
     JA: '"%s" は有効な Delphi プログラム名ではありません。');
   sMainWindowExists: TXamlText = (
-    EN: 'This folder already contains MainWindow.xaml, .pas or .rc: choose an empty folder.';
-    FR: 'Ce dossier contient déjà MainWindow.xaml, .pas ou .rc : choisissez un dossier vide.';
-    DE: 'Dieser Ordner enthält bereits MainWindow.xaml, .pas oder .rc: wählen Sie einen leeren Ordner.';
-    JA: 'このフォルダーには既に MainWindow.xaml、.pas、または .rc があります。空のフォルダーを選択してください。');
+    EN: 'This folder already contains MainWindow.xaml or .pas: choose an empty folder.';
+    FR: 'Ce dossier contient déjà MainWindow.xaml ou .pas : choisissez un dossier vide.';
+    DE: 'Dieser Ordner enthält bereits MainWindow.xaml oder .pas: wählen Sie einen leeren Ordner.';
+    JA: 'このフォルダーには既に MainWindow.xaml または .pas があります。空のフォルダーを選択してください。');
   sWindowWizardName: TXamlText = (EN: 'WinUI 3 XAML Window'; FR: 'Fenêtre WinUI 3 XAML'; DE: 'WinUI 3-XAML-Fenster'; JA: 'WinUI 3 XAML ウィンドウ');
   sWindowWizardComment: TXamlText = (
     EN: 'XAML window (Name.xaml) and its Delphi code-behind (Name.pas) for the active project';
@@ -104,20 +106,20 @@ const
   sNewWindowTitle: TXamlText = (EN: 'New WinUI 3 XAML window'; FR: 'Nouvelle fenêtre WinUI 3 XAML';
     DE: 'Neues WinUI 3-XAML-Fenster'; JA: '新しい WinUI 3 XAML ウィンドウ');
   sNamePrompt: TXamlText = (
-    EN: 'Name (.xaml/.pas/.rc files, class T + name):';
-    FR: 'Nom (fichiers .xaml/.pas/.rc, classe T + nom) :';
-    DE: 'Name (Dateien .xaml/.pas/.rc, Klasse T + Name):';
-    JA: '名前 (.xaml/.pas/.rc ファイル、クラス名は T + 名前):');
+    EN: 'Name (.xaml/.pas files, class T + name):';
+    FR: 'Nom (fichiers .xaml/.pas, classe T + nom) :';
+    DE: 'Name (Dateien .xaml/.pas, Klasse T + Name):';
+    JA: '名前 (.xaml/.pas ファイル、クラス名は T + 名前):');
   sBadName: TXamlText = (
     EN: '"%s" is not a valid name (letters, digits, _).';
     FR: '« %s » n''est pas un nom valide (lettres, chiffres, _).';
     DE: '"%s" ist kein gültiger Name (Buchstaben, Ziffern, _).';
     JA: '"%s" は有効な名前ではありません (英字、数字、_)。');
   sFilesExist: TXamlText = (
-    EN: '%s.xaml, .pas or .rc already exists in %s.';
-    FR: '%s.xaml, .pas ou .rc existe déjà dans %s.';
-    DE: '%s.xaml, .pas oder .rc ist in %s bereits vorhanden.';
-    JA: '%s.xaml、.pas、または .rc が %s に既に存在します。');
+    EN: '%s.xaml or .pas already exists in %s.';
+    FR: '%s.xaml ou .pas existe déjà dans %s.';
+    DE: '%s.xaml oder .pas ist in %s bereits vorhanden.';
+    JA: '%s.xaml または .pas が %s に既に存在します。');
   sPageWizardName: TXamlText = (EN: 'WinUI 3 XAML Page'; FR: 'Page WinUI 3 XAML'; DE: 'WinUI 3-XAML-Seite'; JA: 'WinUI 3 XAML ページ');
   sPageWizardComment: TXamlText = (
     EN: 'XAML page (Name.xaml) and its Delphi code-behind (Name.pas), shown in a Frame by navigation';
@@ -347,6 +349,26 @@ begin
   Configs.BaseConfiguration.Value['DCC_UnitSearchPath'] := Added + Path;
 end;
 
+const
+  // dossier des .dcu, où sont générées les ressources des .xaml (Nom.xaml.res)
+  XamlResSearchDir = '$(DCC_DcuOutput)';
+
+// Dossier des .dcu dans les chemins de ressources du projet : le compilateur y trouve
+// les Nom.xaml.res liés par {$R *.xaml.res}. Fait une fois par projet.
+procedure EnsureXamlResPath(const AProject: IOTAProject);
+var
+  Configs: IOTAProjectOptionsConfigurations;
+begin
+  if (AProject = nil) or not Supports(AProject.ProjectOptions, IOTAProjectOptionsConfigurations, Configs) then
+    Exit;
+  var Path := Configs.BaseConfiguration.Value['DCC_ResourcePath'];
+  if ContainsText(';' + Path + ';', ';' + XamlResSearchDir + ';') then
+    Exit;
+  if Path = '' then
+    Path := '$(DCC_ResourcePath)';
+  Configs.BaseConfiguration.Value['DCC_ResourcePath'] := XamlResSearchDir + ';' + Path;
+end;
+
 function WindowFile(const ADir, ABaseName, AExt: string): string;
 begin
   Result := TPath.Combine(ADir, ABaseName + AExt);
@@ -355,24 +377,20 @@ end;
 function WindowFilesExist(const ADir, ABaseName: string): Boolean;
 begin
   Result := TFile.Exists(WindowFile(ADir, ABaseName, '.xaml')) or
-    TFile.Exists(WindowFile(ADir, ABaseName, '.pas')) or TFile.Exists(WindowFile(ADir, ABaseName, '.rc'));
+    TFile.Exists(WindowFile(ADir, ABaseName, '.pas'));
 end;
 
-// .xaml et .rc d'une unité : rangés sous elle dans le gestionnaire de projets, comme
-// le .dfm d'une fiche (renommés avec elle par « Enregistrer sous »)
-// .xaml et .rc d'une unité ajoutés au projet (s'ils n'y sont pas) ; le .rc devient
-// {$R 'Nom.res' 'Nom.rc'} dans le .dpr
+// .xaml d'une unité ajouté au projet (s'il n'y est pas), puis rangé sous elle dans le
+// gestionnaire de projets, comme le .dfm d'une fiche (renommé avec elle par
+// « Enregistrer sous »)
 procedure AddWindowFiles(const AProject: IOTAProject; const APas: string);
 begin
-  for var Ext in ['.xaml', '.rc'] do
-  begin
-    var F := ChangeFileExt(APas, Ext);
-    if TFile.Exists(F) and (AProject.FindModuleInfo(F) = nil) then
-      AProject.AddFile(F, False);
-  end;
+  var F := ChangeFileExt(APas, '.xaml');
+  if TFile.Exists(F) and (AProject.FindModuleInfo(F) = nil) then
+    AProject.AddFile(F, False);
 end;
 
-// Rangement des .xaml et .rc sous leurs unités dans le gestionnaire de projets, comme
+// Rangement des .xaml sous leurs unités dans le gestionnaire de projets, comme
 // un .dfm : métadonnée <DependentUpon> du .dproj. Aucune API ne l'écrit pour Delphi
 // (AddFileWithParent est ignoré) et l'IDE ne relit pas un .dproj modifié (Refresh n'y
 // fait rien) : le projet est enregistré, le .dproj complété, puis tout est fermé
@@ -543,8 +561,9 @@ begin
   end;
 end;
 
-// Nom.xaml, Nom.pas et Nom.rc écrits dans ADir, puis ajoutés au projet : l'unité
-// entre dans la clause uses, le .rc devient {$R 'Nom.res' 'Nom.rc'} (compilé par l'IDE)
+// Nom.xaml et Nom.pas écrits dans ADir, puis ajoutés au projet : l'unité entre dans
+// la clause uses ; elle lie son XAML par {$R *.xaml.res} (ressource générée avant
+// chaque compilation, voir GenerateXamlRes)
 procedure AddWindow(const AProject: IOTAProject; const ADir, ABaseName, ATitle: string;
   APage: Boolean = False);
 begin
@@ -558,7 +577,7 @@ begin
     TFile.WriteAllText(WindowFile(ADir, ABaseName, '.xaml'), XamlWindowTemplate(ABaseName, ATitle), TEncoding.UTF8);
     TFile.WriteAllText(WindowFile(ADir, ABaseName, '.pas'), XamlUnitTemplate(ABaseName), TEncoding.UTF8);
   end;
-  TFile.WriteAllText(WindowFile(ADir, ABaseName, '.rc'), XamlRcTemplate(ABaseName), TEncoding.ANSI);
+  EnsureXamlResPath(AProject);
   AProject.AddFile(WindowFile(ADir, ABaseName, '.pas'), True);
   AddWindowFiles(AProject, WindowFile(ADir, ABaseName, '.pas'));
   GLinker.Schedule([WindowFile(ADir, ABaseName, '.pas')]);
@@ -923,8 +942,8 @@ end;
 
 { Enregistrement des .xaml avant compilation }
 
-// Le XAML entre dans l'exécutable par le .rc, que brcc32 compile depuis le disque
-// (pas depuis l'éditeur, contrairement au .pas) : avant chaque compilation, les
+// Le XAML entre dans l'exécutable par sa ressource Nom.xaml.res, générée depuis le
+// disque (pas depuis l'éditeur, contrairement au .pas) : avant chaque compilation, les
 // .xaml modifiés dans l'IDE sont enregistrés. Seulement eux : le reste du projet
 // est compilé depuis l'éditeur, comme d'habitude.
 type
@@ -944,6 +963,7 @@ var
 
 // (plus bas, après SyncXamlCode)
 procedure SyncBeforeCompile(const AProject: IOTAProject); forward;
+procedure LintBeforeCompile(const AProject: IOTAProject; var ACancel: Boolean); forward;
 procedure AttachSaveNotifier(const AFile: string); forward;
 
 procedure SaveModifiedXaml;
@@ -963,16 +983,80 @@ begin
   end;
 end;
 
+// $(Platform), $(Config) et variables d'environnement d'une option de projet
+function ExpandProjectMacros(const AValue, APlatform, AConfig: string): string;
+begin
+  Result := StringReplace(AValue, '$(Platform)', APlatform, [rfReplaceAll, rfIgnoreCase]);
+  Result := StringReplace(Result, '$(Config)', AConfig, [rfReplaceAll, rfIgnoreCase]);
+  for var M in TRegEx.Matches(Result, '\$\((\w+)\)') do
+    Result := StringReplace(Result, M.Value, GetEnvironmentVariable(M.Groups[1].Value), [rfReplaceAll]);
+end;
+
+// Ressources des .xaml du projet (Nom.xaml.res) écrites dans le dossier des .dcu de
+// la configuration active, que EnsureXamlResPath met dans les chemins de ressources :
+// .xaml du projet, .xaml voisins de ses unités, et ceux du dossier du projet (un
+// dictionnaire de styles sans unité, lié par {$R 'Styles.xaml.res'} dans le .dpr)
+procedure GenerateXamlRes(const AProject: IOTAProject);
+var
+  Configs: IOTAProjectOptionsConfigurations;
+begin
+  if (AProject = nil) or not Supports(AProject.ProjectOptions, IOTAProjectOptionsConfigurations, Configs) then
+    Exit;
+  var ProjDir := ExtractFilePath(AProject.FileName);
+  var Files := TDictionary<string, string>.Create;
+  try
+    var Add :=
+      procedure(const AFile: string)
+      begin
+        if TFile.Exists(AFile) then
+          Files.AddOrSetValue(ExpandFileName(AFile).ToLower, ExpandFileName(AFile));
+      end;
+    for var I := 0 to AProject.GetModuleCount - 1 do
+    begin
+      var F := AProject.GetModule(I).FileName;
+      if SameText(ExtractFileExt(F), '.xaml') then
+        Add(F)
+      else if SameText(ExtractFileExt(F), '.pas') then
+        Add(ChangeFileExt(F, '.xaml'));
+    end;
+    if TDirectory.Exists(ProjDir) then
+      for var F in TDirectory.GetFiles(ProjDir, '*.xaml') do
+        Add(F);
+    if Files.Count = 0 then
+      Exit;
+    EnsureXamlResPath(AProject);
+    var OutDir := ExpandProjectMacros(Configs.ActiveConfiguration.Value['DCC_DcuOutput'],
+      AProject.CurrentPlatform, Configs.ActiveConfigurationName);
+    OutDir := ExpandFileName(TPath.Combine(ProjDir, OutDir));
+    for var F in Files.Values do
+      XamlWriteRes(F, OutDir);
+  finally
+    Files.Free;
+  end;
+end;
+
 procedure TXamlCompileNotifier.FileNotification(NotifyCode: TOTAFileNotification;
   const FileName: string; var Cancel: Boolean);
 begin
-  // .xaml ou code-behind ouvert : synchronisé avant chacun de ses enregistrements
-  if NotifyCode = ofnFileOpened then
-    try
-      AttachSaveNotifier(FileName);
-    except
-      // ne jamais gêner l'IDE
+  try
+    case NotifyCode of
+      ofnFileOpening:
+        // projet en chargement : ses unités rouvertes gardent la vue du bureau
+        if MatchText(ExtractFileExt(FileName), ['.dproj', '.groupproj']) then
+          XamlProjectLoading(True);
+      ofnProjectDesktopLoad:
+        XamlProjectLoading(False);
+      ofnFileOpened:
+        begin
+          // .xaml ou code-behind ouvert : synchronisé avant chacun de ses enregistrements
+          AttachSaveNotifier(FileName);
+          // code-behind ouvert simplement : onglet Conception, comme une fiche VCL
+          XamlFileOpened(FileName);
+        end;
     end;
+  except
+    // ne jamais gêner l'IDE
+  end;
 end;
 
 procedure TXamlCompileNotifier.BeforeCompile(const Project: IOTAProject; var Cancel: Boolean);
@@ -988,6 +1072,17 @@ procedure TXamlCompileNotifier.BeforeCompile(const Project: IOTAProject; IsCodeI
 begin
   if IsCodeInsight then
     Exit;
+  // messages de la compilation précédente retirés (le journal ide.log les garde)
+  try
+    var Services: IOTAMessageServices;
+    if Supports(BorlandIDEServices, IOTAMessageServices, Services) then
+    begin
+      var Group := Services.GetGroup(sMessageGroup);
+      if Group <> nil then
+        Services.ClearMessageGroup(Group);
+    end;
+  except
+  end;
   // code-behind complété d'après le XAML (le compilateur lit les tampons)
   try
     SyncBeforeCompile(Project);
@@ -1000,6 +1095,20 @@ begin
   except
     on E: Exception do
       XamlLog(Format(XT(sSaveBeforeCompileFailed), [E.Message]));
+  end;
+  // ressources des .xaml (Nom.xaml.res), liées par {$R *.xaml.res}
+  try
+    GenerateXamlRes(Project);
+  except
+    on E: Exception do
+      XamlLog(E.Message);
+  end;
+  // vérification des .xaml (WinUI.Xaml.Lint) : une erreur arrête la compilation
+  try
+    LintBeforeCompile(Project, Cancel);
+  except
+    on E: Exception do
+      XamlLog(E.Message);
   end;
 end;
 
@@ -1152,7 +1261,10 @@ begin
     if AQuiet then
       (BorlandIDEServices as IOTAModuleServices).OpenModule(APasFile)
     else
+    begin
+      XamlCodeRequested;   // le champ ajouté se voit : l'unité s'ouvre sur le code
       (BorlandIDEServices as IOTAActionServices).OpenFile(APasFile);
+    end;
   var Editor := XamlFindSourceEditor(APasFile);
   if Editor = nil then
     Exit;
@@ -1264,6 +1376,117 @@ begin
       on E: EXamlCodeGen do
         ;   // .xaml voisin d'une unité qui n'est pas son code-behind
     end;
+  end;
+end;
+
+const
+  sLintError: TXamlText = (EN: 'error'; FR: 'erreur'; DE: 'Fehler'; JA: 'エラー');
+  sLintWarning: TXamlText = (EN: 'warning'; FR: 'avertissement'; DE: 'Warnung'; JA: '警告');
+  sLintStopped: TXamlText = (
+    EN: 'Compilation stopped: %d XAML error(s); the application would stop when loading the window';
+    FR: 'Compilation arrêtée : %d erreur(s) XAML ; l''application s''arrêterait au chargement de la fenêtre';
+    DE: 'Compilierung angehalten: %d XAML-Fehler; die Anwendung würde beim Laden des Fensters anhalten';
+    JA: 'コンパイルを停止しました: XAML エラー %d 件。ウィンドウの読み込み時にアプリケーションが停止します');
+  sLintReported: TXamlText = (
+    EN: '%d XAML error(s) reported, compilation continues (XamlLintBlocks = 0)';
+    FR: '%d erreur(s) XAML signalée(s), la compilation continue (XamlLintBlocks = 0)';
+    DE: '%d XAML-Fehler gemeldet, die Compilierung wird fortgesetzt (XamlLintBlocks = 0)';
+    JA: 'XAML エラー %d 件を報告しました。コンパイルは続行します (XamlLintBlocks = 0)');
+
+// HKCU\Software\WinUIForDelphi, XamlLintBlocks = 0 (chaîne ou DWORD) : les erreurs XAML
+// sont signalées sans arrêter la compilation
+function LintBlocks: Boolean;
+begin
+  Result := True;
+  var Reg := TRegistry.Create(KEY_READ);
+  try
+    Reg.RootKey := HKEY_CURRENT_USER;
+    if Reg.OpenKeyReadOnly('Software\WinUIForDelphi') and Reg.ValueExists('XamlLintBlocks') then
+      case Reg.GetDataType('XamlLintBlocks') of
+        rdInteger: Result := Reg.ReadInteger('XamlLintBlocks') <> 0;
+        rdString, rdExpandString: Result := Reg.ReadString('XamlLintBlocks').Trim <> '0';
+      end;
+  finally
+    Reg.Free;
+  end;
+end;
+
+// .xaml des unités du projet vérifiés avec leur code-behind (tampons ouverts compris) et
+// les autres sources du projet : problèmes dans la vue Messages (double-clic : la ligne).
+// Les champs sans élément (WUI201) sont déjà signalés par SyncBeforeCompile
+procedure LintBeforeCompile(const AProject: IOTAProject; var ACancel: Boolean);
+var
+  Services: IOTAMessageServices;
+  Ref: Pointer;
+begin
+  if (AProject = nil) or not Supports(BorlandIDEServices, IOTAMessageServices, Services) then
+    Exit;
+  // sources du projet : unités et .xaml (tampon s'il est ouvert)
+  var Pairs := TList<TPair<string, string>>.Create;   // .xaml -> .pas
+  var Texts := TDictionary<string, string>.Create;
+  try
+    for var I := 0 to AProject.GetModuleCount - 1 do
+    begin
+      var F := AProject.GetModule(I).FileName;
+      if not SameText(ExtractFileExt(F), '.pas') and not SameText(ExtractFileExt(F), '.xaml') then
+        Continue;
+      if (XamlFindSourceEditor(F) = nil) and not TFile.Exists(F) then
+        Continue;
+      try
+        Texts.AddOrSetValue(LowerCase(F), XamlBufferText(F));
+      except
+        Continue;   // illisible : ignoré
+      end;
+      if SameText(ExtractFileExt(F), '.pas') then
+      begin
+        var X := ChangeFileExt(F, '.xaml');
+        if (XamlFindSourceEditor(X) <> nil) or TFile.Exists(X) then
+        begin
+          if not Texts.ContainsKey(LowerCase(X)) then
+            Texts.AddOrSetValue(LowerCase(X), XamlBufferText(X));
+          Pairs.Add(TPair<string, string>.Create(X, F));
+        end;
+      end;
+    end;
+    var Errors := 0;
+    var Group: IOTAMessageGroup := nil;
+    for var P in Pairs do
+    begin
+      var Xaml := Texts[LowerCase(P.Key)];
+      var Pas := Texts[LowerCase(P.Value)];
+      var Others: TArray<string> := nil;
+      for var KV in Texts do
+        if (KV.Key <> LowerCase(P.Key)) and (KV.Key <> LowerCase(P.Value)) then
+          Others := Others + [KV.Value];
+      for var D in XamlDiagnostics(Xaml, Pas, P.Key, Others + XamlLintSources(P.Key)) do
+      begin
+        if D.Code = 'WUI201' then
+          Continue;
+        if D.IsError then
+          Inc(Errors);
+        if Group = nil then
+        begin
+          Group := Services.GetGroup(sMessageGroup);
+          if Group = nil then
+            Group := Services.AddMessageGroup(sMessageGroup);
+        end;
+        Services.AddToolMessage(P.Key, Format('%s %s: %s', [IfThen(D.IsError, XT(sLintError), XT(sLintWarning)),
+          D.Code, D.Message]), 'WinUI', D.Line, D.Col, nil, Ref, Group);
+      end;
+    end;
+    if Errors = 0 then
+      Exit;
+    if LintBlocks then
+    begin
+      ACancel := True;
+      XamlLog(Format(XT(sLintStopped), [Errors]));
+    end
+    else
+      XamlLog(Format(XT(sLintReported), [Errors]));
+    Services.ShowMessageView(Group);
+  finally
+    Texts.Free;
+    Pairs.Free;
   end;
 end;
 

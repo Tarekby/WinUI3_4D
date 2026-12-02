@@ -32,6 +32,8 @@ type
 
 implementation
 
+{$R *.xaml.res}
+
 uses
   WinUI.Windowing, AboutWindow, ShellWindow;
 

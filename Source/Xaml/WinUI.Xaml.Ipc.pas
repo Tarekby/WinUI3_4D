@@ -13,11 +13,8 @@ unit WinUI.Xaml.Ipc;
 // Synchronisation versionnée du texte XAML (TXamlSyncAuthority, TXamlSyncFollower)
 // ------------------------------------------------------------------------------
 // Un texte partagé entre deux côtés : celui qui fait foi (« autorité ») et l'autre
-// (« suiveur »). Trois canaux l'utilisent :
-//   - IDE (tampon du .xaml, autorité) <-> aperçu (suiveur) : COPYDATA_CONTENT et
-//     HOST_SETTEXT ;
-//   - hôte (autorité) <-> Monaco (suiveur, winuixaml.js) : xk.setText et message 'text',
-//     dans l'aperçu (PreviewEditor) comme dans l'onglet Conception (WinUI.Xaml.IDE.Editor).
+// (« suiveur ») : IDE (tampon du .xaml, autorité) <-> aperçu (suiveur), messages
+// COPYDATA_CONTENT et HOST_SETTEXT.
 // Règles :
 //   - chaque envoi de l'autorité porte une nouvelle version V et l'accusé A = dernière
 //     version du suiveur qu'elle a traitée (Resolve) ;
@@ -37,8 +34,6 @@ unit WinUI.Xaml.Ipc;
 //   d'un autre fichier n'est jamais fusionné). L'ancien format « fichier#0texte » (sans
 //   '@') reste lu : version 0, appliqué sans contrôle. L'expert et XamlPreview.exe sont
 //   toujours déployés ensemble.
-// Côté Monaco : xk.setText(texte, V, A, forcer) ; message { type: 'text', text, ver: L,
-// base: B }. 'forcer' (autre fichier chargé) applique le texte quoi qu'il arrive.
 
 interface
 
@@ -54,12 +49,11 @@ const
   COPYDATA_FOCUS = 3;     // donner le focus à l'aperçu (Alt+F12 depuis le XAML)
   COPYDATA_CARET = 4;     // ligne;colonne du curseur de l'éditeur
   COPYDATA_INSPECTOR = 7; // HWND : inspecteur dans une fenêtre à part, incrustée dans cette fenêtre
-  COPYDATA_LAYOUT = 8;    // 'design' (onglet Conception) ou 'preview' (fenêtre Aperçu XAML)
   COPYDATA_PALETTE = 16;  // HWND : palette dans une fenêtre à part, incrustée dans cette fenêtre
+  COPYDATA_LAYOUT = 8;    // 'design' (onglet Conception : volet XAML dans l'IDE) ou 'preview'
   // vers l'aperçu, tests automatisés seulement (aperçu lancé avec --test)
   COPYDATA_POINT = 5;     // x;y : clic de sélection simulé
   COPYDATA_SETATTR = 6;   // nom#0valeur : comme une saisie dans l'inspecteur
-  COPYDATA_SCRIPT = 9;    // JavaScript exécuté dans l'éditeur XAML
   COPYDATA_EVENT = 10;    // événement de l'élément sélectionné, vide : par défaut
   COPYDATA_INSERT = 11;   // XAML ajouté comme un double-clic dans la palette
   COPYDATA_DROP = 12;     // x;y#0XAML : dépôt au point, XAML vide : élément sélectionné
@@ -72,10 +66,9 @@ const
   // vers l'IDE
   HOST_SELECT = 10;       // ligne;colonne;ligne;colonne : balise de l'élément cliqué
   HOST_SETATTR = 11;      // ligne;colonne#0attribut#0valeur (vide : retirer)
-  HOST_SETTEXT = 12;      // '@'version;base#0fichier#0texte : nouveau texte XAML (éditeur, conception)
-  HOST_SAVE = 13;         // fichier : Ctrl+S dans l'éditeur XAML de l'aperçu
-  HOST_VIEWMODE = 14;     // mode;côte-à-côte : vue choisie (onglet Conception)
-  HOST_ERROR = 15;        // ligne;colonne#0message, ou 0 : erreur à souligner
+  HOST_SETTEXT = 12;      // '@'version;base#0fichier#0texte : nouveau texte XAML (conception)
+  HOST_VIEWMODE = 14;     // mode;côte-à-côte : vue choisie dans la barre de l'aperçu (onglet Conception)
+  HOST_ERROR = 15;        // ligne;colonne#0message, ou 0 : erreur de chargement (volet XAML)
   HOST_EVENT = 16;        // ligne;colonne#0événement : gestionnaire à créer ou ouvrir
   // vers l'hôte de test (aperçu lancé avec --test), réponse à COPYDATA_STATE :
   // version IDE appliquée;version locale;frappe en attente#0dernier texte#0texte de l'éditeur
@@ -156,7 +149,7 @@ function XamlSyncParse(const AData: string; out AVersion, AAck: Cardinal; out AF
 /// AResult ; False si elles se chevauchent (un texte vide est un résultat valable)
 function XamlMergeEdit(const ABase, AMine, ACurrent: string; out AResult: string): Boolean;
 
-/// Fins de ligne LF (Monaco, l'aperçu et le tampon de l'IDE n'ont pas toujours les mêmes)
+/// Fins de ligne LF (l'aperçu et le tampon de l'IDE n'ont pas toujours les mêmes)
 function XamlNormEol(const AText: string): string;
 
 /// Envoie AData (code AKind) à ATarget de la part de AFrom (WParam) ; False si la
@@ -408,7 +401,7 @@ end;
 
 function XamlIpcIsTestCommand(AKind: Integer): Boolean;
 begin
-  Result := AKind in [COPYDATA_POINT, COPYDATA_SETATTR, COPYDATA_SCRIPT, COPYDATA_EVENT, COPYDATA_INSERT,
+  Result := AKind in [COPYDATA_POINT, COPYDATA_SETATTR, COPYDATA_EVENT, COPYDATA_INSERT,
     COPYDATA_DROP, COPYDATA_RESIZE, COPYDATA_DELETE, COPYDATA_STATE, COPYDATA_COMMAND];
 end;
 

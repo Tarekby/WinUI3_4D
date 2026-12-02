@@ -5,6 +5,7 @@
 package WinUIForDelphiR;
 
 {$R '..\IDE\WinUIForDelphiPlatforms.res'}   // plateformes pour la palette (Win32, Win64)
+{$R '..\IDE\WinUIForDelphiVersion.res'}     // informations de version (WinUI.Version)
 
 {$ALIGN 8}
 {$ASSERTIONS ON}
@@ -27,7 +28,7 @@ package WinUIForDelphiR;
 {$WRITEABLECONST OFF}
 {$MINENUMSIZE 1}
 {$IMAGEBASE $400000}
-{$DESCRIPTION 'WinUI for Delphi 0.9 - native WinUI 3 for Delphi (runtime)'}
+{$DESCRIPTION 'WinUI for Delphi 1.0 - native WinUI 3 for Delphi (runtime)'}
 {$RUNONLY}
 {$IMPLICITBUILD OFF}
 
@@ -45,6 +46,9 @@ requires
 
 contains
   WinUI.Interop in '..\Source\Core\WinUI.Interop.pas',
+  WinUI.CrashReport in '..\Source\Core\WinUI.CrashReport.pas',
+  WinUI.SdkTypes in '..\Source\Core\WinUI.SdkTypes.pas',
+  WinUI.Version in '..\Source\Core\WinUI.Version.pas',
   WinUI.Motion in '..\Source\Core\WinUI.Motion.pas',
   WinUI.Windowing in '..\Source\Core\WinUI.Windowing.pas',
   WinUI.DataTransfer in '..\Source\Core\WinUI.DataTransfer.pas',
@@ -54,6 +58,13 @@ contains
   WinUI.Menus in '..\Source\Designer\WinUI.Menus.pas',
   WinUI.MenuEntries in '..\Source\Designer\WinUI.MenuEntries.pas',
   WinUI.MenuBar in '..\Source\Designer\WinUI.MenuBar.pas',
+  WinUI.Controls.Base in '..\Source\Designer\WinUI.Controls.Base.pas',
+  WinUI.Controls.Text in '..\Source\Designer\WinUI.Controls.Text.pas',
+  WinUI.Controls.Buttons in '..\Source\Designer\WinUI.Controls.Buttons.pas',
+  WinUI.Controls.Edits in '..\Source\Designer\WinUI.Controls.Edits.pas',
+  WinUI.Controls.Lists in '..\Source\Designer\WinUI.Controls.Lists.pas',
+  WinUI.Controls.Ranges in '..\Source\Designer\WinUI.Controls.Ranges.pas',
+  WinUI.Controls.Containers in '..\Source\Designer\WinUI.Controls.Containers.pas',
   WinUI.Controls in '..\Source\Designer\WinUI.Controls.pas',
   WinUI.Navigation in '..\Source\Designer\WinUI.Navigation.pas',
   WinUI.Tabs in '..\Source\Designer\WinUI.Tabs.pas',
@@ -78,7 +89,14 @@ contains
   WinUI.VclStyles in '..\Source\Designer\WinUI.VclStyles.pas',
   WinUI.AI in '..\Source\Designer\WinUI.AI.pas',
   WinUI.DataBinder in '..\Source\Designer\WinUI.DataBinder.pas',
-  WinUI.Xaml.Lang in '..\Source\Xaml\WinUI.Xaml.Lang.pas',
+  WinUI.Xaml.Lang in '..\Source\Core\WinUI.Xaml.Lang.pas',
+  WinUI.Xaml.Types in '..\Source\Xaml\WinUI.Xaml.Types.pas',
+  WinUI.Xaml.Native in '..\Source\Xaml\WinUI.Xaml.Native.pas',
+  WinUI.Xaml.Controls in '..\Source\Xaml\WinUI.Xaml.Controls.pas',
+  WinUI.Xaml.Loader in '..\Source\Xaml\WinUI.Xaml.Loader.pas',
+  WinUI.Xaml.Binding in '..\Source\Xaml\WinUI.Xaml.Binding.pas',
+  WinUI.Xaml.Runtime in '..\Source\Xaml\WinUI.Xaml.Runtime.pas',
+  WinUI.Xaml.VclHost in '..\Source\Xaml\WinUI.Xaml.VclHost.pas',
   WinUI.Ext.ComboXaml in '..\Source\Extensible\WinUI.Ext.ComboXaml.pas',
   WinUI.Ext.Combos in '..\Source\Extensible\WinUI.Ext.Combos.pas',
   WinUI.Ext.ComboControls in '..\Source\Extensible\WinUI.Ext.ComboControls.pas',
@@ -87,6 +105,17 @@ contains
   WinUI.Ext.PickerControls in '..\Source\Extensible\WinUI.Ext.PickerControls.pas',
   WinUI.Ext.ComboBind in '..\Source\Extensible\WinUI.Ext.ComboBind.pas',
   WinUI.Ext.DataGrid in '..\Source\Extensible\WinUI.Ext.DataGrid.pas',
-  WinUI.Ext.DataGridBind in '..\Source\Extensible\WinUI.Ext.DataGridBind.pas';
+  WinUI.Ext.DataGridBind in '..\Source\Extensible\WinUI.Ext.DataGridBind.pas',
+  WinUI.Ext.ComboTags in '..\Source\Extensible\WinUI.Ext.ComboTags.pas',
+  WinUI.Ext.PickerTags in '..\Source\Extensible\WinUI.Ext.PickerTags.pas',
+  WinUI.Ext.DataGridTags in '..\Source\Extensible\WinUI.Ext.DataGridTags.pas',
+  WinUI.Ext.XamlCombos in '..\Source\Extensible\WinUI.Ext.XamlCombos.pas',
+  WinUI.Ext.XamlPickers in '..\Source\Extensible\WinUI.Ext.XamlPickers.pas',
+  WinUI.Ext.XamlDataGrid in '..\Source\Extensible\WinUI.Ext.XamlDataGrid.pas',
+  WinUI.Ext.ComboExXaml in '..\Source\Extensible\WinUI.Ext.ComboExXaml.pas',
+  WinUI.Ext.ComboEx in '..\Source\Extensible\WinUI.Ext.ComboEx.pas',
+  WinUI.Ext.ComboExControls in '..\Source\Extensible\WinUI.Ext.ComboExControls.pas',
+  WinUI.Ext.ComboExTags in '..\Source\Extensible\WinUI.Ext.ComboExTags.pas',
+  WinUI.Ext.XamlComboEx in '..\Source\Extensible\WinUI.Ext.XamlComboEx.pas';
 
 end.

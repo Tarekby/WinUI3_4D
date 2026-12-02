@@ -33,8 +33,13 @@ begin
   var Text := XamlKitProp(AProps, 'Text', '');
   if Text.TrimLeft.StartsWith('{') then
     Attrs := Attrs + ' Tag="' + ExtXmlEscape(Text) + '"';
+  // éléments (Items="a;b" puis enfants <x:String>) écrits dans la liste pour l'aperçu
+  var Items: TArray<string> := nil;
+  for var S in XamlKitProp(AProps, 'Items', '').Split([';']) do
+    if S.Trim <> '' then
+      Items := Items + [S.Trim];
   Result := MultiComboXaml(AName, Attrs, XamlKitProp(AProps, 'PlaceholderText', ''),
-    XamlKitProp(AProps, 'Header', ''));
+    XamlKitProp(AProps, 'Header', ''), Items + AItems);
 end;
 
 initialization

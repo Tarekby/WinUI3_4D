@@ -203,6 +203,7 @@ type
 implementation
 
 uses
+  WinUI.Controls.Base,   // expansion inline de TWUIControl.IsLive (sinon H2443)
   System.Math,
   System.StrUtils,
   System.Win.WinRT,
@@ -226,19 +227,9 @@ type
     procedure Invoke(sender: IItemsView; args: IItemsViewItemInvokedEventArgs); safecall;
   end;
 
-  TItemsSelectionHandler = class(TWUIProcHandler, TypedEventHandler_2__IItemsView__IItemsViewSelectionChangedEventArgs)
-  public
-    procedure Invoke(sender: IItemsView; args: IItemsViewSelectionChangedEventArgs); safecall;
-  end;
-
 procedure TItemInvokedHandler.Invoke(sender: IItemsView; args: IItemsViewItemInvokedEventArgs);
 begin
   Fire(args.InvokedItem);
-end;
-
-procedure TItemsSelectionHandler.Invoke(sender: IItemsView; args: IItemsViewSelectionChangedEventArgs);
-begin
-  Fire;
 end;
 
 { TWUIViewItem }
@@ -650,7 +641,7 @@ begin
       if (Item <> nil) and Assigned(FOnItemInvoked) then
         FOnItemInvoked(Self, Item);
     end, Alive));
-  FSelectionToken := (Peer as IItemsView).add_SelectionChanged(TItemsSelectionHandler.Create(
+  FSelectionToken := (Peer as IItemsView).add_SelectionChanged(TWUIDelegate.New<TypedEventHandler_2__IItemsView__IItemsViewSelectionChangedEventArgs>(
     procedure
     begin
       if IsUserChange and Assigned(FOnChange) then

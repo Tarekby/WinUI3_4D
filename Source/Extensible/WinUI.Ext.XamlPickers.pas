@@ -132,18 +132,8 @@ implementation
 
 uses
   System.DateUtils, System.Win.WinRT, Winapi.Foundation,
+  Winapi.Microsoft.CommonTypes,   // expansion inline de TFrameworkElement.TagProperty (sinon H2443)
   Winapi.Microsoft.UI.Xaml.ControlsRT, WinUI.Interop, WinUI.Ext.PickerXaml, WinUI.Ext.PickerTags;
-
-type
-  TXamlTagChangedHandler = class(TWUIProcHandler, DependencyPropertyChangedCallback)
-  public
-    procedure Invoke(sender: IDependencyObject; dp: IDependencyProperty); safecall;
-  end;
-
-procedure TXamlTagChangedHandler.Invoke(sender: IDependencyObject; dp: IDependencyProperty);
-begin
-  Fire;
-end;
 
 function IsMarkup(const S: string): Boolean;
 begin
@@ -246,7 +236,7 @@ begin
   FOnChanged := AOnChanged;
   // le rappel capture cet objet, pas l'élément : il est retiré par Unhook (Detach)
   FToken := FElement.RegisterPropertyChangedCallback(TFrameworkElement.TagProperty,
-    TXamlTagChangedHandler.Create(Changed));
+    TWUIDelegate.New<DependencyPropertyChangedCallback>(Changed));
 end;
 
 procedure TXamlTagLink.Unhook;
