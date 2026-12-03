@@ -143,9 +143,11 @@ type
     FKind: TWUIMenuEntryKind;
     FLevel: Integer;
     FGroupIndex: Integer;
+    FSplit: Boolean;
     FPeer: IInspectable;
     FShownGlyph: string;
     function GetEntries: TWUIMenuEntries;
+    procedure SetSplit(const Value: Boolean);
     procedure SetGlyph(const Value: string);
     procedure SetKind(const Value: TWUIMenuEntryKind);
     procedure SetLevel(const Value: Integer);
@@ -176,6 +178,10 @@ type
     /// Profondeur, comme TTreeNode.Level : 0 = élément racine, 1 = sous-élément
     /// de l'élément précédent de niveau 0, etc.
     property Level: Integer read FLevel write SetLevel default 0;
+    /// Élément à sous-éléments : True, bouton partagé (SplitMenuFlyoutItem) : l'action
+    /// principale (OnClick, Action, ShortCut) d'un côté, la flèche du sous-menu de l'autre ;
+    /// False : sous-menu seul (MenuFlyoutSubItem). Sans effet sur un élément sans enfant
+    property Split: Boolean read FSplit write SetSplit default False;
   end;
 
   TWUIMenuEntries = class(TOwnedCollection)
@@ -340,7 +346,8 @@ uses
   Winapi.Microsoft.CommonTypes,
   Winapi.Microsoft.UI.Xaml.ControlsRT,
   WinUI.Menus,
-  WinUI.Controls;
+  WinUI.Controls,
+  WinUI.SdkTypes;
 
 type
   // ClientCount / Clients de TBasicAction (protégés)
@@ -756,8 +763,18 @@ begin
     FKind := TWUIMenuEntry(Source).FKind;
     FLevel := TWUIMenuEntry(Source).FLevel;
     FGroupIndex := TWUIMenuEntry(Source).FGroupIndex;
+    FSplit := TWUIMenuEntry(Source).FSplit;
   end;
   inherited;
+end;
+
+procedure TWUIMenuEntry.SetSplit(const Value: Boolean);
+begin
+  if FSplit <> Value then
+  begin
+    FSplit := Value;
+    Changed(True);   // autre élément natif : régénéré
+  end;
 end;
 
 function TWUIMenuEntry.GetDisplayName: string;
@@ -1053,7 +1070,9 @@ begin
       SB.Append('/>');
       Exit(SB.ToString);
     end;
-    if EntryHasChildren(Index) then
+    if EntryHasChildren(Index) and E.Split then
+      Tag := 'SplitMenuFlyoutItem'
+    else if EntryHasChildren(Index) then
       Tag := 'MenuFlyoutSubItem'
     else
       case E.Kind of
@@ -1088,7 +1107,13 @@ begin
     if Tag = 'MenuFlyoutSubItem' then
       SB.Append(ChildrenXaml(Index))
     else
+    begin
       SB.Append(WUIAcceleratorXaml(Tag, E.ShortCut));
+      // bouton partagé : action principale (ci-dessus) et sous-menu
+      if Tag = 'SplitMenuFlyoutItem' then
+        SB.Append('<SplitMenuFlyoutItem.Items>').Append(ChildrenXaml(Index))
+          .Append('</SplitMenuFlyoutItem.Items>');
+    end;
     SB.Append('</').Append(Tag).Append('>');
     E.FShownGlyph := E.Glyph;
     Result := SB.ToString;
@@ -1209,6 +1234,7 @@ var
   El: IInspectable;
   E: TWUIMenuEntry;
   Item: IMenuFlyoutItem;
+  Split: ISplitMenuFlyoutItem;
 begin
   Vec := AItems as IVector_1__IMenuFlyoutItemBase;
   Kids := Children(AParent);
@@ -1226,7 +1252,10 @@ begin
         WUITracePointeur(El, 'menu ' + E.Caption);
     end;
     if EntryHasChildren(Kids[K]) then
-      BindChildren(Kids[K], (El as IMenuFlyoutSubItem).Items);
+      if Supports(El, ISplitMenuFlyoutItem, Split) then
+        BindChildren(Kids[K], Split.Items)   // bouton partagé : Click relié ci-dessus
+      else
+        BindChildren(Kids[K], (El as IMenuFlyoutSubItem).Items);
   end;
   if GLiveEntries = nil then
     GLiveEntries := TList<TWUIMenuEntries>.Create;

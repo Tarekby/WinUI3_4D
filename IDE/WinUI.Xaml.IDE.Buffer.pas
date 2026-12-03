@@ -136,7 +136,7 @@ begin
   if AEditor = nil then
     Exit;
   var Old := XamlReaderText(AEditor.CreateReader);
-  // fins de ligne du tampon (Monaco ou l'aperçu peuvent rendre des LF)
+  // fins de ligne du tampon (l'aperçu peut rendre des LF)
   var New := ANew.Replace(#13#10, #10).Replace(#13, #10);
   if XamlEolOf(Old) = #13#10 then
     New := New.Replace(#10, #13#10);

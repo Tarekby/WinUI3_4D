@@ -9,11 +9,12 @@ interface
 uses
   System.SysUtils, Winapi.WinRT, System.Win.WinRT, Winapi.CommonTypes,
   Winapi.Microsoft.CommonTypes, Winapi.Microsoft.UI.Xaml, Winapi.Microsoft.UI.Xaml.ControlsRT,
-  WinUI.Interop, WinUI.Motion, WinUI.Xaml.Runtime, WinUI.Xaml.Controls;
+  WinUI.Interop, WinUI.Motion, WinUI.Xaml.Runtime, WinUI.Xaml.Controls, Winapi.Microsoft.UI.Xaml.Media;
 
 type
   TMotionPage = class(TXamlPage)
   private
+    HeartScale: IScaleTransform;
     Target: TXBorder;
     Lifted: TXBorder;
     LiftedText: TXTextBlock;
@@ -37,6 +38,8 @@ type
   end;
 
 implementation
+
+{$R *.xaml.res}
 
 uses
   HomePage, CustomersPage;
@@ -83,6 +86,10 @@ begin
   WUITranslate(Target, 0, 0);
   WUISetZoom(Target, 1);
   WUISetRotation(Target, 0);
+  // and the heart of the Pulse storyboard: pulse stopped, original size
+  Storyboard('Pulse').Stop;
+  HeartScale.ScaleX := 1;
+  HeartScale.ScaleY := 1;
 end;
 
 // ThemeShadow: the depth follows the slider, animated by TranslationTransition

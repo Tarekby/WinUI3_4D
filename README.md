@@ -10,10 +10,10 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.9-blue" alt="Version 0.9">
+  <img src="https://img.shields.io/badge/version-1.0-blue" alt="Version 1.0">
   <img src="https://img.shields.io/badge/license-MPL%202.0-brightgreen" alt="License MPL 2.0">
   <img src="https://img.shields.io/badge/Delphi-13-red" alt="Delphi 13">
-  <img src="https://img.shields.io/badge/Windows%20App%20SDK-1.8-0078D4" alt="Windows App SDK 1.8">
+  <img src="https://img.shields.io/badge/Windows%20App%20SDK-2.x-0078D4" alt="Windows App SDK 2.x">
   <img src="https://img.shields.io/badge/Win32%20%7C%20Win64-supported-lightgrey" alt="Win32 and Win64">
 </p>
 
@@ -23,7 +23,7 @@
 
 Your users expect Windows 11 apps: Fluent design, Mica, dark mode, smooth animations, touch and accessibility.
 **WinUI for Delphi gives you exactly that — the real WinUI 3, not an imitation.** Every button, list, dialog and
-navigation pane is the genuine Microsoft control, rendered by Windows App SDK 1.8. Your code stays Delphi:
+navigation pane is the genuine Microsoft control, rendered by Windows App SDK 2. Your code stays Delphi:
 events, the Object Inspector, DFM files, data sets, LiveBindings.
 
 ![WinUI for Delphi Gallery](docs/images/gallery.png)
@@ -40,7 +40,7 @@ events, the Object Inspector, DFM files, data sets, LiveBindings.
 
 ![Form designer](docs/images/designer-forms.png)
 
-**XAML designer** — the Design tab of a XAML page: live preview with selection, structure view, XAML properties, palette and Monaco editor:
+**XAML designer** — the Design tab of a XAML page: live preview with selection, structure view, XAML properties, palette and XAML editor:
 
 ![XAML designer](docs/images/designer-xaml.png)
 
@@ -49,17 +49,29 @@ inside an existing VCL form with `TWUIHost`, and modernize one screen at a time.
 
 ## Highlights
 
-- **86 native components** on the palette, organized like Microsoft's WinUI 3 Gallery: inputs, text, dates and colors, collections, navigation, menus and command bars, layout, status and notifications, dialogs and flyouts, media, web.
+- **87 native components** on the palette, organized like Microsoft's WinUI 3 Gallery: inputs, text, dates and colors, collections, navigation, menus and command bars, layout, status and notifications, dialogs and flyouts, media, web.
 - **Real Windows 11 look**: Mica and Acrylic backdrops, light and dark themes, accent color, native title bar, compact density.
 - **VCL habits preserved**: `ShowMessage`, `MessageDlg` and `InputQuery` become `ContentDialog`s; `TMainMenu` becomes a `MenuBar`, `TPopupMenu` a context flyout; `TAction` drives command bars; `TPageControl`-style tabs; `NavigationView` with pages and native frame navigation.
 - **Data aware**: LiveBindings for the controls, `TWUIDataBinder` for data-entry forms, and a powerful **data grid**.
-- **XAML designer in the IDE**: live preview while you type, drag and drop from the palette, resize handles, property and event inspector, Monaco code editor with completion, F12 between XAML and code, hot reload at run time.
+- **XAML designer in the IDE**: live preview while you type, drag and drop from the palette, resize handles, property and event inspector, XAML editor with Code Insight completion, F12 between XAML and code, hot reload at run time.
 - **MVVM**: `{Binding}` to plain Delphi objects, commands, validation, converters, design-time data.
-- **Extensions** you can learn from and extend: clearable ComboBox, multi-select ComboBox, multi-column lookup ComboBox, date range picker, data grid — usable from both the designer and XAML.
+- **Extensions** you can learn from and extend: clearable ComboBox, multi-select ComboBox, ComboBox with icons, pictures, groups and search, multi-column lookup ComboBox, date range picker, data grid — usable from both the designer and XAML.
 - **Localized IDE experience** in English, French, German and Japanese.
 - **Win32 and Win64** applications, for the 32-bit and the 64-bit RAD Studio IDE.
 
 ![XAML Showcase](docs/images/xaml-showcase.png)
+
+## New in 1.0
+
+- **Windows App SDK 2**: any 2.x runtime works (2.0, 2.7…). A system backdrop on a single panel (`TWUIPanel.Backdrop`: Mica or Acrylic, `SystemBackdropElement` in XAML), split menu items (`TWUIMenuEntry.Split`, `SplitMenuFlyoutItem` in XAML). For machines still on 1.8, define `WUI_SDK18` and rebuild.
+- **XAML embedded like a DFM**: a unit links its page with `{$R *.xaml.res}`, and the resource is generated before each build, by the IDE or by `build.bat`. No `.rc` file next to your `.xaml` files any more.
+- **XAML editor inside the Design tab**: syntax colors, line numbers, Code Insight completion and live checks, with no browser engine to ship.
+- **XamlLint**: every `.xaml` file is checked with its code-behind before each build (duplicate names, missing handlers, unknown resources, bindings to missing properties…), and from the command line with `Tools\XamlLint`.
+- **ComboBoxEx**: icons or round pictures, a second line, groups and type-to-search, from the designer and from XAML.
+- **Ship your application**: `Tools\Deploy\deploy-app.ps1` builds a ready-to-copy folder and checks that it starts; `Tools\msix\make-msix.ps1` builds an MSIX package; `WinUI.CrashReport` writes a report and a minidump when an application crashes.
+- **Version** shown on the RAD Studio splash screen and in **Help > About**, and readable by code (`WUIVersionString`, `WinUI.Version`).
+
+See [CHANGELOG.md](CHANGELOG.md) for the full list.
 
 ## The data grid
 
@@ -137,7 +149,9 @@ Fluent motion is native, so it is smooth, GPU-accelerated and consistent with Wi
 - **Wizards** for forms, dialogs, pages, XAML windows and XAML pages.
 - **XAML Design tab**: live preview while typing, drag and drop from the palette, move and resize handles, property and event inspector, structure view with cut, copy, paste and reorder, undoable edits.
 - **Code-behind kept in sync**: name an element or add a handler in the XAML, and its field and method appear in the Delphi unit; the extension units are added to the `uses` clause.
-- **Monaco editor** with XAML completion (elements, properties, attached properties, events, enum values), **F12** to jump between XAML, preview and code.
+- **XAML editor** with Code Insight completion (elements, properties, attached properties, events, enum values, handlers of the unit), **F12** to jump between XAML, preview and code.
+- **XAML checked before each build** (XamlLint): problems are listed in the Messages view with file, line and code; double-click to open the line.
+- **XAML embedded like a DFM**: `{$R *.xaml.res}` in the unit, the resource is generated at build time.
 - **Hot reload**: save a `.xaml` file while the application runs and the window updates.
 - **Design-time data** (`d:DataContext`) to see realistic content in the preview.
 
@@ -171,7 +185,7 @@ end;
 
 - **RAD Studio / Delphi 13** (32-bit or 64-bit IDE).
 - **Windows 10 version 1809 or later, or Windows 11**.
-- On the machine that runs the applications: the **Windows App SDK 1.8 runtime** (free, from Microsoft) and the **WebView2 Runtime** (included in Windows 11).
+- On the machine that runs the applications: a **Windows App SDK 2.x runtime** (free, from Microsoft). The `WebView` control also needs the **WebView2 Runtime**, included in Windows 11.
 
 ## Installation
 
@@ -187,6 +201,18 @@ end;
 
 Build any project from the command line with `build.bat <folder> [Win32|Win64]`, for example `build.bat Samples\Designer\Gallery Win64`.
 
+## Ship your application
+
+```powershell
+Tools\Deploy\deploy-app.ps1 -Project Samples\Xaml\Showcase -Platform Win64 -Zip
+```
+
+- The folder holds the executable alone: the Windows App SDK bootstrapper and the WebView2 loader are embedded in it. The only prerequisite is a Windows App SDK 2.x runtime of the same architecture.
+- The script builds in Release, starts the application from a copy of the folder to check that its main window appears, then closes it. `-NoCheck` skips this check.
+- MSIX: `Tools\msix\make-msix.ps1 -Exe <exe> -Name <package name> -Display "<display name>"`. The same executable runs packaged or not.
+- Crash reports: add `WinUI.CrashReport` to the `uses` clause of the project; an unhandled exception leaves a text report and a minidump in `%LOCALAPPDATA%\WinUIForDelphi\Crashes`.
+- XAML check in a build script: `build.bat Tools\XamlLint`, then `XamlLint.exe <file.xaml | folder>`; exit code 1 on error.
+
 ## Samples
 
 | Folder | What it shows |
@@ -198,7 +224,7 @@ Build any project from the command line with `build.bat <folder> [Win32|Win64]`,
 | `Samples\Xaml\Showcase` | A complete XAML application: navigation, MVVM, dialogs, styles, motion, drag and drop |
 | `Samples\Xaml\DataModuleGrid` | A data module and a XAML window whose grid is bound with LiveBindings |
 | `Samples\Xaml\Contacts`, `Navigation`, `Profil`, `VclPages` | XAML basics, page navigation, MVVM, XAML pages inside a VCL form |
-| `Samples\Extensible` | The extension components, from the designer and from XAML |
+| `Samples\Extensible` | The extension components (ComboBoxEx included), from the designer and from XAML |
 
 ## Project layout
 
@@ -209,15 +235,17 @@ Source\Xaml\        XAML runtime, data binding, loader, code generation
 Source\Extensible\  extension components (ComboBoxes, date range, data grid)
 IDE\                RAD Studio expert: palette, wizards, XAML designer
 Packages\           WinUIForDelphiR (runtime) and WinUIForDelphiD (design time)
-Preview\            XAML preview and Monaco editor
+Preview\            XAML preview (embedded in the IDE, or standalone)
 Samples\            designer, XAML and extension samples
-Redist\             Windows App SDK bootstrapper and WebView2 loader (x86, x64)
+Redist\             Windows App SDK bootstrapper (2.x, and 1.8 for WUI_SDK18) and WebView2 loader (x86, x64)
+Tools\              deployment, MSIX packaging, XamlLint, build helpers
 ```
 
 ## Status
 
-**Version 0.9 is a public preview.** The kit is used and tested daily, with automated regression tests,
-but some APIs may still change before 1.0. Feedback, bug reports and pull requests are very welcome.
+**Version 1.0.** The kit is used and tested daily, with automated regression tests,
+on Win32 and Win64. From 1.0 on, version numbers follow semantic versioning: breaking changes only in a new major version.
+Feedback, bug reports and pull requests are very welcome.
 
 ## Contact
 

@@ -321,7 +321,7 @@ begin
     LineColOf(E.StartTagEnd, L2, C2);
     // aperçu : élément au curseur (sur le nom de la balise) ; il met Propriétés XAML à jour
     XamlPreviewSend(COPYDATA_CARET, Format('%d;%d', [E.Line, E.Col + 1]));
-    // éditeur XAML (Monaco) et éditeur Delphi : balise sélectionnée
+    // éditeur Delphi : balise sélectionnée
     if Assigned(GOnPreviewCommand) then
       GOnPreviewCommand(HOST_SELECT, Format('%d;%d;%d;%d', [E.Line, E.Col, L2, C2]));
   except

@@ -686,7 +686,7 @@ const
   );
 
   // Propriétés de chaque classe, sans les héritées (ReadOnly : seulement en élément propriété)
-  XamlPropTable: array[0..2534] of TXamlPropInfo = (
+  XamlPropTable: array[0..2540] of TXamlPropInfo = (
     (Owner: 'AcrylicBrush'; Name: 'AlwaysUseFallback'; PropType: 'Boolean'; ReadOnly: False),
     (Owner: 'AcrylicBrush'; Name: 'TintColor'; PropType: 'Color'; ReadOnly: False),
     (Owner: 'AcrylicBrush'; Name: 'TintLuminosityOpacity'; PropType: 'Nullable<Double>'; ReadOnly: False),
@@ -2659,6 +2659,9 @@ const
     (Owner: 'SplitCloseThemeAnimation'; Name: 'OpenedLength'; PropType: 'Double'; ReadOnly: False),
     (Owner: 'SplitCloseThemeAnimation'; Name: 'OpenedTarget'; PropType: 'DependencyObject'; ReadOnly: False),
     (Owner: 'SplitCloseThemeAnimation'; Name: 'OpenedTargetName'; PropType: 'String'; ReadOnly: False),
+    (Owner: 'SplitMenuFlyoutItem'; Name: 'Items'; PropType: 'IList<MenuFlyoutItemBase>'; ReadOnly: True),
+    (Owner: 'SplitMenuFlyoutItem'; Name: 'SubMenuItemStyle'; PropType: 'Style'; ReadOnly: False),
+    (Owner: 'SplitMenuFlyoutItem'; Name: 'SubMenuPresenterStyle'; PropType: 'Style'; ReadOnly: False),
     (Owner: 'SplitOpenThemeAnimation'; Name: 'ClosedLength'; PropType: 'Double'; ReadOnly: False),
     (Owner: 'SplitOpenThemeAnimation'; Name: 'ClosedTarget'; PropType: 'DependencyObject'; ReadOnly: False),
     (Owner: 'SplitOpenThemeAnimation'; Name: 'ClosedTargetName'; PropType: 'String'; ReadOnly: False),
@@ -2733,6 +2736,8 @@ const
     (Owner: 'SwipeItems'; Name: 'Size'; PropType: 'UInt32'; ReadOnly: True),
     (Owner: 'SymbolIcon'; Name: 'Symbol'; PropType: 'Symbol'; ReadOnly: False),
     (Owner: 'SymbolIconSource'; Name: 'Symbol'; PropType: 'Symbol'; ReadOnly: False),
+    (Owner: 'SystemBackdropElement'; Name: 'CornerRadius'; PropType: 'CornerRadius'; ReadOnly: False),
+    (Owner: 'SystemBackdropElement'; Name: 'SystemBackdrop'; PropType: 'SystemBackdrop'; ReadOnly: False),
     (Owner: 'TabView'; Name: 'AddTabButtonCommand'; PropType: 'ICommand'; ReadOnly: False),
     (Owner: 'TabView'; Name: 'AddTabButtonCommandParameter'; PropType: 'Object'; ReadOnly: False),
     (Owner: 'TabView'; Name: 'AllowDropTabs'; PropType: 'Boolean'; ReadOnly: False),
@@ -2952,6 +2957,7 @@ const
     (Owner: 'Timeline'; Name: 'RepeatBehavior'; PropType: 'RepeatBehavior'; ReadOnly: False),
     (Owner: 'Timeline'; Name: 'SpeedRatio'; PropType: 'Double'; ReadOnly: False),
     (Owner: 'TimelineCollection'; Name: 'Size'; PropType: 'UInt32'; ReadOnly: True),
+    (Owner: 'TitleBar'; Name: 'AutoRefreshDragRegions'; PropType: 'Boolean'; ReadOnly: False),
     (Owner: 'TitleBar'; Name: 'Content'; PropType: 'UIElement'; ReadOnly: False),
     (Owner: 'TitleBar'; Name: 'IconSource'; PropType: 'IconSource'; ReadOnly: False),
     (Owner: 'TitleBar'; Name: 'IsBackButtonEnabled'; PropType: 'Boolean'; ReadOnly: False),
@@ -3225,7 +3231,7 @@ const
   );
 
   // Propriétés attachées (Grid.Row…)
-  XamlAttachedTable: array[0..132] of TXamlAttachedInfo = (
+  XamlAttachedTable: array[0..133] of TXamlAttachedInfo = (
     (Owner: 'AnimatedIcon'; Name: 'State'; PropType: 'String'),
     (Owner: 'AutoSuggestBoxHelper'; Name: 'KeepInteriorCornersSquare'; PropType: 'Boolean'),
     (Owner: 'AutomationProperties'; Name: 'AcceleratorKey'; PropType: 'String'),
@@ -3309,6 +3315,7 @@ const
     (Owner: 'ScrollViewer'; Name: 'ZoomMode'; PropType: 'ZoomMode'),
     (Owner: 'Storyboard'; Name: 'TargetName'; PropType: 'String'),
     (Owner: 'Storyboard'; Name: 'TargetProperty'; PropType: 'String'),
+    (Owner: 'TitleBar'; Name: 'IsDragRegion'; PropType: 'Nullable<Boolean>'),
     (Owner: 'ToolTipService'; Name: 'Placement'; PropType: 'PlacementMode'),
     (Owner: 'ToolTipService'; Name: 'PlacementTarget'; PropType: 'UIElement'),
     (Owner: 'ToolTipService'; Name: 'ToolTip'; PropType: 'Object'),
@@ -3362,7 +3369,7 @@ const
   );
 
   // Valeurs des énumérations utilisées par ces propriétés
-  XamlEnumTable: array[0..182] of TXamlEnumInfo = (
+  XamlEnumTable: array[0..179] of TXamlEnumInfo = (
     (Name: 'AccessibilityView'; Values: 'Raw,Control,Content'),
     (Name: 'AlignmentX'; Values: 'Left,Center,Right'),
     (Name: 'AlignmentY'; Values: 'Top,Center,Bottom'),
@@ -3399,12 +3406,9 @@ const
     (Name: 'ContentDialogResult'; Values: 'None,Primary,Secondary'),
     (Name: 'CornerRadiusFilterKind'; Values: 'None,Top,Right,Bottom,Left,TopLeftValue,BottomRightValue'),
     (Name: 'CornerRadiusToThicknessConverterKind'; Values: 'FilterTopAndBottomFromLeft,FilterTopAndBottomFromRight,FilterLeftAndRightFromTop,FilterLeftAndRightFromBottom,FilterTopFromTopLeft,FilterTopFromTopRight,FilterRightFromTopRight,FilterRightFromBottomRi' + 'ght,FilterBottomFromBottomRight,FilterBottomFromBottomLeft,FilterLeftFromBottomLeft,FilterLeftFromTopLeft'),
-    (Name: 'DataPackageOperation'; Values: 'None,Copy,Move,Link'),
-    (Name: 'DayOfWeek'; Values: 'Sunday,Monday,Tuesday,Wednesday,Thursday,Friday,Saturday'),
     (Name: 'DecodePixelType'; Values: 'Physical,Logical'),
     (Name: 'DisabledFormattingAccelerators'; Values: 'None,Bold,Italic,Underline,All'),
     (Name: 'DispatcherShutdownMode'; Values: 'OnLastWindowClose,OnExplicitShutdown'),
-    (Name: 'DragDropModifiers'; Values: 'None,Shift,Control,Alt,LeftButton,MiddleButton,RightButton'),
     (Name: 'EasingMode'; Values: 'EaseOut,EaseIn,EaseInOut'),
     (Name: 'EdgeTransitionLocation'; Values: 'Left,Top,Right,Bottom'),
     (Name: 'ElementCompositeMode'; Values: 'Inherit,SourceOver,MinBlend'),

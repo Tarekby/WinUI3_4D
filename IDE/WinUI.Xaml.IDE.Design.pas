@@ -50,6 +50,10 @@ type
 
 var
   GCaret: TCaretWatcher;
+  // Onglet Conception : sélection de l'aperçu arrivée quand le .xaml n'avait pas de vue
+  // d'éditeur (ouvert sans onglet) ; appliquée dès qu'il en a une (Alt+F12, onglet cliqué)
+  GPendingSelect: string;
+  GPendingFile: string;
 
 // Vue du .xaml de l'aperçu : la vue de premier plan, sinon le fichier est ouvert
 function PreviewView(AActivate: Boolean): IOTAEditView;
@@ -158,13 +162,21 @@ begin
   var Parts := AData.Split([';']);
   if Length(Parts) < 2 then
     Exit;
-  // onglet Conception : la balise est sélectionnée dans son éditeur XAML (Monaco)
+  // onglet Conception : la balise est sélectionnée dans son volet XAML
   if XamlPreviewInDesignTab and (GActiveCodePane <> nil) and (Length(Parts) = 4) then
     GActiveCodePane.Reveal(StrToIntDef(Parts[0], 1), StrToIntDef(Parts[1], 1), StrToIntDef(Parts[2], 1),
       StrToIntDef(Parts[3], 1));
   var View := PreviewView(True);
   if View = nil then
+  begin
+    if XamlPreviewInDesignTab then
+    begin
+      GPendingSelect := AData;
+      GPendingFile := XamlPreviewFile;
+    end;
     Exit;
+  end;
+  GPendingSelect := '';
   // colonne en caractères -> octets de la ligne -> colonne de l'éditeur (tabulations développées)
   CharPos.Line := StrToIntDef(Parts[0], 1);
   var Col := StrToIntDef(Parts[1], 1) + 1;   // après « < » : sur le nom de la balise
@@ -230,7 +242,7 @@ begin
     XamlPreviewShowText(F, XamlReaderText(Editor.CreateReader));
 end;
 
-// Texte modifié dans l'aperçu (son éditeur XAML, glisser-déposer, poignées, Suppr),
+// Texte modifié dans l'aperçu (glisser-déposer, poignées, Suppr, menu de l'élément),
 // versionné (WinUI.Xaml.Ipc) : confronté au tampon, qui a pu changer depuis le texte
 // dont l'aperçu est parti (frappe dans l'IDE) -> repris, fusionné, ou le tampon gagne.
 // L'aperçu reçoit toujours une réponse (accusé, avec le texte du tampon)
@@ -342,14 +354,6 @@ begin
   GoToMethod(Pas, Handler);
 end;
 
-// Ctrl+S dans l'éditeur XAML de l'aperçu : le .xaml est enregistré par l'IDE
-procedure SaveXaml(const AFile: string);
-begin
-  var Module := (BorlandIDEServices as IOTAModuleServices).FindModule(AFile);
-  if Module <> nil then
-    Module.Save(False, True);
-end;
-
 procedure PreviewCommand(AKind: Integer; const AData: string);
 begin
   case AKind of
@@ -359,8 +363,6 @@ begin
       SetAttribute(AData);
     HOST_SETTEXT:
       SetXamlText(AData);
-    HOST_SAVE:
-      SaveXaml(AData);
     HOST_EVENT:
       OpenEventHandler(AData);
   end;
@@ -401,6 +403,14 @@ begin
     var View := PreviewView(False);
     if View = nil then
       Exit;
+    // sélection de l'aperçu en attente d'une vue : la vue est là
+    if (GPendingSelect <> '') and SameText(View.Buffer.FileName, GPendingFile) then
+    begin
+      var Data := GPendingSelect;
+      GPendingSelect := '';
+      SelectInEditor(Data);
+      Exit;
+    end;
     EditPos := View.CursorPos;
     View.ConvertPos(True, EditPos, CharPos);
     var Line := CharPos.Line;

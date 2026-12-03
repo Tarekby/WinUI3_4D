@@ -14,8 +14,6 @@ type
   TAccueilPage = class(TXamlPage)
   private
     test2: TXTextBlock;
-    txtbTest: TXTextBlock;
-    btnContacts: TXButton;
     class var FInstances: Integer;
   private
     Visites: TXTextBlock;
@@ -26,6 +24,8 @@ type
   end;
 
 implementation
+
+{$R *.xaml.res}
 
 uses
   ContactsPage;

@@ -18,7 +18,7 @@ unit WinUI.AI;
 
     TWUITextRecognizer  texte d'une image (OCR). Deux moteurs :
                         - Windows AI (Microsoft.Windows.AI.Imaging.TextRecognizer, Windows
-                          App SDK 1.8) : PC Copilot+ (NPU), plus précis ;
+                          App SDK 1.8+) : PC Copilot+ (NPU), plus précis ;
                         - OCR classique de Windows (Windows.Media.Ocr) : tout PC Windows 10+,
                           avec les langues OCR installées.
                         Engine = oeAuto : Windows AI s'il est prêt, sinon l'OCR classique.
@@ -141,10 +141,10 @@ const
     JA: 'この PC ではサポートされていません (NPU 搭載の Copilot+ PC が必要)');
   sDisabled: TXamlText = (EN: 'Disabled in Windows settings'; FR: 'Désactivé dans les paramètres de Windows';
     DE: 'In den Windows-Einstellungen deaktiviert'; JA: 'Windows の設定で無効になっています');
-  sUnavailable: TXamlText = (EN: 'Unavailable on this Windows (Copilot+ PC and Windows App SDK 1.8 AI components required)';
-    FR: 'Indisponible sur ce Windows (PC Copilot+ et composants d''IA du Windows App SDK 1.8 requis)';
-    DE: 'Auf diesem Windows nicht verfügbar (Copilot+ PC und KI-Komponenten des Windows App SDK 1.8 erforderlich)';
-    JA: 'この Windows では利用できません (Copilot+ PC と Windows App SDK 1.8 の AI コンポーネントが必要)');
+  sUnavailable: TXamlText = (EN: 'Unavailable on this Windows (Copilot+ PC and Windows App SDK AI components required, 64-bit application)';
+    FR: 'Indisponible sur ce Windows (PC Copilot+ et composants d''IA du Windows App SDK requis, application 64 bits)';
+    DE: 'Auf diesem Windows nicht verfügbar (Copilot+ PC und KI-Komponenten des Windows App SDK erforderlich, 64-Bit-Anwendung)';
+    JA: 'この Windows では利用できません (Copilot+ PC、Windows App SDK の AI コンポーネント、64 ビット アプリケーションが必要)');
   sNoOcr: TXamlText = (EN: 'No OCR language installed (Settings > Time & language > Language)';
     FR: 'Aucune langue OCR installée (Paramètres > Heure et langue > Langue)';
     DE: 'Keine OCR-Sprache installiert (Einstellungen > Zeit und Sprache > Sprache)';
@@ -157,7 +157,7 @@ const
     JA: 'コンテンツのモデレーションまたはポリシーで結果がブロックされました (状態 %d)');
 
 type
-  // --- Interfaces des API d'IA (Windows App SDK 1.8, Microsoft.Windows.AI.*.winmd). Les
+  // --- Interfaces des API d'IA (Windows App SDK 1.8+, Microsoft.Windows.AI.*.winmd ; absentes du runtime x86 2.x). Les
   // opérations asynchrones génériques sont reçues telles quelles (même table de méthodes
   // que IAsyncOperation<T> / IAsyncOperationWithProgress<T, P>) : jamais demandées par
   // QueryInterface, leur GUID ici n'est qu'un repère.

@@ -6,7 +6,7 @@ unit WinUI.Xaml.Runtime;
 
 // Runtime WinUI for Delphi : fenêtres WinUI décrites par un fichier XAML, code-behind Delphi.
 //
-//   TMainWindow = class(TXamlWindow)          // MainWindow.xaml, en ressource RCDATA
+//   TMainWindow = class(TXamlWindow)          // MainWindow.xaml, lié par {$R *.xaml.res}
 //   private
 //     btnAdd: IButton;                         // x:Name="btnAdd"
 //   published
@@ -231,7 +231,7 @@ type
     class procedure Run(AMainWindow: TXamlWindowClass);
     /// Dictionnaire de ressources partagé par toutes les vues : AName.xaml, de racine
     /// <ResourceDictionary> (styles, couleurs, ThemeDictionaries…), en ressource
-    /// RCDATA comme les pages (Styles RCDATA "Styles.xaml"). Fusionné après les
+    /// RCDATA comme les pages ({$R 'Styles.xaml.res'} dans le .dpr). Fusionné après les
     /// ressources Fluent : ses clés les remplacent. À appeler avant Run (sinon : vues
     /// créées ensuite). L'aperçu de l'IDE fusionne aussi les dictionnaires du dossier
     /// du projet. Rechargement à chaud : le .xaml enregistré, les pages sont rechargées.
@@ -341,10 +341,14 @@ const
     DE: '%s.%s: Parameter %s muss ein Interface (IInspectable, IButton, IRoutedEventArgs…) oder ein TX…-Wrapper (TXButton, TXRoutedEventArgs…) sein';
     JA: '%s.%s: パラメーター %s はインターフェイス (IInspectable、IButton、IRoutedEventArgs など) または TX… ラッパー (TXButton、TXRoutedEventArgs など) である必要があります');
   sResourceNotFound: TXamlText = (
-    EN: 'XAML resource "%s" not found: add {$R %s.res %s.rc} to the project, with %s RCDATA "%s.xaml"';
-    FR: 'Ressource XAML « %s » introuvable : ajoutez au projet {$R %s.res %s.rc} avec %s RCDATA "%s.xaml"';
-    DE: 'XAML-Ressource "%s" nicht gefunden: fügen Sie dem Projekt {$R %s.res %s.rc} mit %s RCDATA "%s.xaml" hinzu';
-    JA: 'XAML リソース "%s" が見つかりません: プロジェクトに {$R %s.res %s.rc} (%s RCDATA "%s.xaml") を追加してください');
+    EN: 'XAML resource "%0:s" not found: add {$R *.xaml.res} to the implementation of the unit of %0:s.xaml ' +
+      '(the IDE package and build.bat generate %0:s.xaml.res in the .dcu folder before compiling)';
+    FR: 'Ressource XAML « %0:s » introuvable : ajoutez {$R *.xaml.res} à l''implémentation de l''unité de %0:s.xaml ' +
+      '(le paquet de l''IDE et build.bat génèrent %0:s.xaml.res dans le dossier des .dcu avant la compilation)';
+    DE: 'XAML-Ressource "%0:s" nicht gefunden: fügen Sie {$R *.xaml.res} dem Implementierungsteil der Unit von %0:s.xaml hinzu ' +
+      '(das IDE-Package und build.bat erzeugen %0:s.xaml.res vor dem Kompilieren im .dcu-Ordner)';
+    JA: 'XAML リソース "%0:s" が見つかりません: %0:s.xaml のユニットの implementation に {$R *.xaml.res} を追加してください ' +
+      '(IDE パッケージと build.bat がコンパイル前に .dcu フォルダーに %0:s.xaml.res を生成します)');
   sOrphanField: TXamlText = (
     EN: '%s.%s: no element x:Name="%s" in the XAML. Save the .xaml file before compiling ' +
       '(the resource is read from disk), or remove this field.';
@@ -653,7 +657,7 @@ var
   Bytes: TBytes;
 begin
   if FindResource(HInstance, PChar(AName), RT_RCDATA) = 0 then
-    raise EXamlError.CreateFmt(XT(sResourceNotFound), [AName, AName, AName, AName, AName]);
+    raise EXamlError.CreateFmt(XT(sResourceNotFound), [AName]);
   RS := TResourceStream.Create(HInstance, AName, RT_RCDATA);
   try
     SetLength(Bytes, RS.Size);
@@ -1871,11 +1875,12 @@ begin
   var NewUC := NewPage as IUserControl;
   var Body := NewUC.Content;
   NewUC.Content := nil;
-  try
-    (FPage as IFrameworkElement).Resources := (NewPage as IFrameworkElement).Resources;
-  except
-    // dictionnaire refusé : celui d'origine reste (mêmes clés, sauf ajout)
-  end;
+  // un dictionnaire n'a qu'un propriétaire : WinUI refuse celui de la nouvelle page tant
+  // qu'elle le garde (E_INVALIDARG, même vide) ; elle reçoit un dictionnaire vide d'abord
+  var NewFE := NewPage as IFrameworkElement;
+  var Dict := NewFE.Resources;
+  NewFE.Resources := WUILoadXaml('<ResourceDictionary ' + WUI_XMLNS + ' />') as IResourceDictionary;
+  (FPage as IFrameworkElement).Resources := Dict;
   (FPage as IControl).Background := (NewPage as IControl).Background;
   (FPage as IUserControl).Content := Body;
   if not Supports(Body, IFrameworkElement, FNameRoot) then

@@ -36,6 +36,7 @@ uses
   Vcl.Graphics,
   Vcl.Imaging.pngimage,
   Data.Bind.Components,
+  WinUI.Version,
   WinUI.Controls,
   WinUI.Navigation,
   WinUI.Tabs,
@@ -75,10 +76,10 @@ const
   sAppWizardName: TXamlText = (EN: 'WinUI 3 Forms Application'; FR: 'Application WinUI 3 Fiches';
     DE: 'WinUI 3-Formularanwendung'; JA: 'WinUI 3 フォーム アプリケーション');
   sAppWizardComment: TXamlText = (
-    EN: 'New WinUI 3 application (Windows App SDK 1.8) built in the designer, VCL style';
-    FR: 'Nouvelle application WinUI 3 (Windows App SDK 1.8) conçue au designer, façon VCL';
-    DE: 'Neue WinUI 3-Anwendung (Windows App SDK 1.8), im Designer gestaltet wie in der VCL';
-    JA: 'デザイナーで VCL のように作成する新しい WinUI 3 アプリケーション (Windows App SDK 1.8)');
+    EN: 'New WinUI 3 application (Windows App SDK 2) built in the designer, VCL style';
+    FR: 'Nouvelle application WinUI 3 (Windows App SDK 2) conçue au designer, façon VCL';
+    DE: 'Neue WinUI 3-Anwendung (Windows App SDK 2), im Designer gestaltet wie in der VCL';
+    JA: 'デザイナーで VCL のように作成する新しい WinUI 3 アプリケーション (Windows App SDK 2)');
   sFormWizardName: TXamlText = (EN: 'WinUI 3 Form'; FR: 'Fiche WinUI 3'; DE: 'WinUI 3-Formular';
     JA: 'WinUI 3 フォーム');
   sFormWizardComment: TXamlText = (EN: 'New WinUI 3 form (window) for the active project';
@@ -191,14 +192,26 @@ const
       '同等の WinUI for Delphi コントロール (WinUI 3 パレット、例: TWUICheckBox) を使用してください。');
   // boîte « À propos » de l'IDE
   sKitDescription: TXamlText = (
-    EN: 'WinUI 3 components (Windows App SDK 1.8) for Delphi: VCL-style palette ' +
+    EN: 'WinUI 3 components (Windows App SDK 2) for Delphi: VCL-style palette ' +
       'and designer, real WinUI windows, LiveBindings, VCL host forms.';
-    FR: 'Composants WinUI 3 (Windows App SDK 1.8) pour Delphi : palette ' +
+    FR: 'Composants WinUI 3 (Windows App SDK 2) pour Delphi : palette ' +
       'et designer façon VCL, vraies fenêtres WinUI, LiveBindings, fiches VCL hôtes.';
-    DE: 'WinUI 3-Komponenten (Windows App SDK 1.8) für Delphi: Palette und Designer ' +
+    DE: 'WinUI 3-Komponenten (Windows App SDK 2) für Delphi: Palette und Designer ' +
       'wie in der VCL, echte WinUI-Fenster, LiveBindings, VCL-Hostformulare.';
-    JA: 'Delphi 用 WinUI 3 コンポーネント (Windows App SDK 1.8): VCL と同じパレットと' +
+    JA: 'Delphi 用 WinUI 3 コンポーネント (Windows App SDK 2): VCL と同じパレットと' +
       'デザイナー、本物の WinUI ウィンドウ、LiveBindings、VCL ホスト フォーム。');
+  // écran d'accueil et « À propos » : licence (%s : nom de la licence)
+  sKitLicense: TXamlText = (
+    EN: 'Open source - %s';
+    FR: 'Open source - %s';
+    DE: 'Open Source - %s';
+    JA: 'オープンソース - %s');
+  // « À propos » : version (%s), licence (%s), adresse de la licence (%s)
+  sKitAboutVersion: TXamlText = (
+    EN: 'Version %s. Distributed under the %s: %s';
+    FR: 'Version %s. Distribué sous %s : %s';
+    DE: 'Version %s. Lizenziert unter der %s: %s';
+    JA: 'バージョン %s。%s で配布: %s');
 
 type
   TWUISourceFile = class(TInterfacedObject, IOTAFile)
@@ -284,7 +297,7 @@ type
     function GetName: string; virtual; abstract;
     function GetState: TWizardState;
     procedure Execute; virtual; abstract;
-    // Icône (ressource ICON de WinUIForDelphiLogo.res, Toolsmake-logo.ps1)
+    // Icône (ressource ICON de WinUIForDelphiLogo.res)
     function GetIconName: string; virtual; abstract;
     // IOTARepositoryWizard
     function GetAuthor: string;
@@ -1611,8 +1624,10 @@ end;
 // Au chargement du paquet : le splash n'est visible que pendant le démarrage de l'IDE
 procedure AddToSplashScreen;
 begin
+  // « WinUI for Delphi 1.0.0 » ; licence à la place de l'état d'enregistrement
   if SplashScreenServices <> nil then
-    SplashScreenServices.AddPluginBitmap(sKitTitle, KitLogo);
+    SplashScreenServices.AddPluginBitmap(sKitTitle + ' ' + WUIVersionString, KitLogo, False,
+      Format(XT(sKitLicense), [WUILicenseName]));
 end;
 
 procedure AddToAboutBox;
@@ -1620,7 +1635,10 @@ var
   About: IOTAAboutBoxServices;
 begin
   if (GAboutIndex < 0) and Supports(BorlandIDEServices, IOTAAboutBoxServices, About) then
-    GAboutIndex := About.AddPluginInfo(sKitTitle, XT(sKitDescription), KitLogo);
+    GAboutIndex := About.AddPluginInfo(sKitTitle + ' ' + WUIVersionString,
+      XT(sKitDescription) + sLineBreak + sLineBreak +
+      Format(XT(sKitAboutVersion), [WUIVersionString, WUILicenseName, WUILicenseUrl]) + sLineBreak + WUICopyright,
+      KitLogo, False, Format(XT(sKitLicense), [WUILicenseName]));
 end;
 
 procedure RemoveFromAboutBox;

@@ -177,7 +177,7 @@ const
 
 type
   // Microsoft.UI.Content.IDesktopSiteBridge (absente des en-têtes Delphi ;
-  // IID et ordre des méthodes relevés dans Microsoft.UI.winmd 1.8)
+  // IID et ordre des méthodes relevés dans Microsoft.UI.winmd 1.8, inchangés en 2.7)
   IWUIDesktopSiteBridge = interface(IInspectable)
   ['{F0AE8750-905C-50A2-8A12-4545C6245BB4}']
     function get_IsEnabled: Boolean; safecall;

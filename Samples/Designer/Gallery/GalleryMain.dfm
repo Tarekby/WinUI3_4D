@@ -474,6 +474,22 @@ object frmGallery: TfrmGallery
             Level = 1
           end
           item
+            Caption = '&Save'
+            ShortCut = 16467
+            Glyph = 'Save'
+            Level = 1
+            Split = True
+          end
+          item
+            Caption = 'Save &as...'
+            Glyph = 'SaveLocal'
+            Level = 2
+          end
+          item
+            Caption = 'Save a&ll'
+            Level = 2
+          end
+          item
             Kind = mkSeparator
             Level = 1
           end
@@ -608,6 +624,31 @@ object frmGallery: TfrmGallery
         Width = 700
         Height = 24
         Caption = 'Click a command'#8230
+      end
+      object pnlBackdrop: TWUIPanel
+        Left = 32
+        Top = 392
+        Width = 600
+        Height = 112
+        Backdrop = pbAcrylic
+        object lblBackdrop: TWUILabel
+          Left = 16
+          Top = 16
+          Width = 560
+          Height = 24
+          Caption = 'Panel with an Acrylic backdrop (Backdrop = pbAcrylic)'
+          TextStyle = tsBodyStrong
+        end
+        object lblBackdropDesc: TWUILabel
+          Left = 16
+          Top = 48
+          Width = 560
+          Height = 48
+          Caption =
+            'SystemBackdropElement (Windows App SDK 2): the system backdrop ' +
+            'shows under the controls of the panel. File > Save is a split menu item.'
+          WordWrap = True
+        end
       end
     end
     object pgCollections: TWUIPanel

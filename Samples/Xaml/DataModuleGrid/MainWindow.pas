@@ -27,6 +27,8 @@ type
 
 implementation
 
+{$R *.xaml.res}
+
 uses
   OrdersData;
 

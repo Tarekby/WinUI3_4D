@@ -11,6 +11,7 @@ $icons = [ordered]@{
   'TWUICLEARCOMBOBOX' = 'clear'
   'TWUIMULTICOMBOBOX' = 'multi'
   'TWUILOOKUPCOMBOBOX' = 'lookup'
+  'TWUICOMBOBOXEX' = 'ex'
   'TWUIDATERANGEPICKER' = 'range'
   'TWUIDATAGRID' = 'grid'
 }
@@ -46,6 +47,11 @@ function New-Icon([string]$name, [string]$kind, [int]$size) {
       # deux puces
       $g.FillRectangle($white, $s*0.17, $s*0.42, $s*0.18, $s*0.16)
       $g.FillRectangle($white, $s*0.39, $s*0.42, $s*0.18, $s*0.16)
+    }
+    'ex' {
+      # icône ronde puis texte
+      $g.FillEllipse($white, $s*0.17, $s*0.42, $s*0.16, $s*0.16)
+      $g.DrawLine($thin, $s*0.4, $s*0.5, $s*0.56, $s*0.5)
     }
     'lookup' {
       # deux colonnes de texte

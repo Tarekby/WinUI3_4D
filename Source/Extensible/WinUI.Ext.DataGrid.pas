@@ -834,6 +834,7 @@ type
 implementation
 
 uses
+  WinUI.Controls.Base,   // expansion inline de TWUIControl.IsLive (sinon H2443)
   System.Math,
   System.Diagnostics,
   System.Generics.Defaults,
@@ -1052,39 +1053,10 @@ const
     '</Grid></ControlTemplate></Thumb.Template>';
 
 type
-  /// Glissé d'une poignée de largeur (Thumb) : DragStarted, DragDelta (décalage
-  /// horizontal), DragCompleted. Les closures ne capturent pas le Thumb
-  TWUIGridThumbStartedHandler = class(TWUIProcHandler, Primitives_DragStartedEventHandler)
-  public
-    procedure Invoke(sender: IInspectable; e: Primitives_IDragStartedEventArgs); safecall;
-  end;
 
   TWUIGridThumbDeltaHandler = class(TWUIProcHandler<Double>, Primitives_DragDeltaEventHandler)
   public
     procedure Invoke(sender: IInspectable; e: Primitives_IDragDeltaEventArgs); safecall;
-  end;
-
-  TWUIGridThumbCompletedHandler = class(TWUIProcHandler, Primitives_DragCompletedEventHandler)
-  public
-    procedure Invoke(sender: IInspectable; e: Primitives_IDragCompletedEventArgs); safecall;
-  end;
-
-  /// SelectionChanged avec ses arguments (AddedItems : ligne active en MultiSelect)
-  TWUIGridSelectionHandler = class(TWUIProcHandler<ISelectionChangedEventArgs>, SelectionChangedEventHandler)
-  public
-    procedure Invoke(sender: IInspectable; e: ISelectionChangedEventArgs); safecall;
-  end;
-
-  /// Défilement de la grille (ScrollViewer) : colonnes figées suivies à chaque image
-  TWUIGridViewChangingHandler = class(TWUIProcHandler<IScrollViewerViewChangingEventArgs>,
-    EventHandler_1__IScrollViewerViewChangingEventArgs)
-  public
-    procedure Invoke(sender: IInspectable; args: IScrollViewerViewChangingEventArgs); safecall;
-  end;
-
-  TWUIGridViewChangedHandler = class(TWUIProcHandler, EventHandler_1__IScrollViewerViewChangedEventArgs)
-  public
-    procedure Invoke(sender: IInspectable; args: IScrollViewerViewChangedEventArgs); safecall;
   end;
 
   /// IsTextTrimmedChanged d'une cellule de texte (TextHints) ; l'élément vient du sender
@@ -1092,59 +1064,6 @@ type
     TypedEventHandler_2__ITextBlock__IIsTextTrimmedChangedEventArgs)
   public
     procedure Invoke(sender: ITextBlock; args: IIsTextTrimmedChangedEventArgs); safecall;
-  end;
-
-  TWUIGridDragStartHandler = class(TWUIProcHandler<IDragItemsStartingEventArgs>, DragItemsStartingEventHandler)
-  public
-    procedure Invoke(sender: IInspectable; e: IDragItemsStartingEventArgs); safecall;
-  end;
-
-  TWUIGridDragHandler = class(TWUIProcHandler<IDragEventArgs>, DragEventHandler)
-  public
-    procedure Invoke(sender: IInspectable; e: IDragEventArgs); safecall;
-  end;
-
-  TWUIGridContextHandler = class(TWUIProcHandler<Input_IContextRequestedEventArgs>,
-    TypedEventHandler_2__IUIElement__Input_IContextRequestedEventArgs)
-  public
-    procedure Invoke(sender: IUIElement; args: Input_IContextRequestedEventArgs); safecall;
-  end;
-
-  /// Pointeur sur un en-tête (ColumnMove : le glisser commence après quelques pixels)
-  TWUIGridHeaderPointerHandler = class(TWUIProcHandler<Input_IPointerRoutedEventArgs>, Input_PointerEventHandler)
-  public
-    procedure Invoke(sender: IInspectable; e: Input_IPointerRoutedEventArgs); safecall;
-  end;
-
-  /// Début du glisser d'un en-tête (ColumnMove)
-  TWUIGridHeaderDragHandler = class(TWUIProcHandler<IDragStartingEventArgs>,
-    TypedEventHandler_2__IUIElement__IDragStartingEventArgs)
-  public
-    procedure Invoke(sender: IUIElement; args: IDragStartingEventArgs); safecall;
-  end;
-
-  /// Fin du glisser d'un en-tête (déposé ou abandonné)
-  TWUIGridHeaderDropDoneHandler = class(TWUIProcHandler,
-    TypedEventHandler_2__IUIElement__IDropCompletedEventArgs)
-  public
-    procedure Invoke(sender: IUIElement; args: IDropCompletedEventArgs); safecall;
-  end;
-
-  TWUIGridTappedHandler = class(TWUIProcHandler<Input_ITappedRoutedEventArgs>, Input_TappedEventHandler)
-  public
-    procedure Invoke(sender: IInspectable; e: Input_ITappedRoutedEventArgs); safecall;
-  end;
-
-  TWUIGridDragDoneHandler = class(TWUIProcHandler,
-    TypedEventHandler_2__IListViewBase__IDragItemsCompletedEventArgs)
-  public
-    procedure Invoke(sender: IListViewBase; args: IDragItemsCompletedEventArgs); safecall;
-  end;
-
-  TWUIGridContainerHandler = class(TWUIProcHandler<IContainerContentChangingEventArgs>,
-    TypedEventHandler_2__IListViewBase__IContainerContentChangingEventArgs)
-  public
-    procedure Invoke(sender: IListViewBase; args: IContainerContentChangingEventArgs); safecall;
   end;
 
   /// Ligne de la grille vue par WinUI : un objet léger (identité stable pour la
@@ -1299,84 +1218,14 @@ type
 
 function AggregateText(F: TField; AKind: TWUIGridAggregate; const AValue: Variant): string; forward;
 
-procedure TWUIGridThumbStartedHandler.Invoke(sender: IInspectable; e: Primitives_IDragStartedEventArgs);
-begin
-  Fire;
-end;
-
 procedure TWUIGridThumbDeltaHandler.Invoke(sender: IInspectable; e: Primitives_IDragDeltaEventArgs);
 begin
   Fire(e.HorizontalChange);
 end;
 
-procedure TWUIGridThumbCompletedHandler.Invoke(sender: IInspectable; e: Primitives_IDragCompletedEventArgs);
-begin
-  Fire;
-end;
-
-procedure TWUIGridHeaderPointerHandler.Invoke(sender: IInspectable; e: Input_IPointerRoutedEventArgs);
-begin
-  Fire(e);
-end;
-
-procedure TWUIGridHeaderDragHandler.Invoke(sender: IUIElement; args: IDragStartingEventArgs);
-begin
-  Fire(args);
-end;
-
-procedure TWUIGridHeaderDropDoneHandler.Invoke(sender: IUIElement; args: IDropCompletedEventArgs);
-begin
-  Fire;
-end;
-
-procedure TWUIGridSelectionHandler.Invoke(sender: IInspectable; e: ISelectionChangedEventArgs);
-begin
-  Fire(e);
-end;
-
-procedure TWUIGridViewChangingHandler.Invoke(sender: IInspectable; args: IScrollViewerViewChangingEventArgs);
-begin
-  Fire(args);
-end;
-
-procedure TWUIGridViewChangedHandler.Invoke(sender: IInspectable; args: IScrollViewerViewChangedEventArgs);
-begin
-  Fire;
-end;
-
 procedure TWUIGridTrimHandler.Invoke(sender: ITextBlock; args: IIsTextTrimmedChangedEventArgs);
 begin
   Fire(sender);
-end;
-
-procedure TWUIGridContainerHandler.Invoke(sender: IListViewBase; args: IContainerContentChangingEventArgs);
-begin
-  Fire(args);
-end;
-
-procedure TWUIGridDragStartHandler.Invoke(sender: IInspectable; e: IDragItemsStartingEventArgs);
-begin
-  Fire(e);
-end;
-
-procedure TWUIGridDragHandler.Invoke(sender: IInspectable; e: IDragEventArgs);
-begin
-  Fire(e);
-end;
-
-procedure TWUIGridDragDoneHandler.Invoke(sender: IListViewBase; args: IDragItemsCompletedEventArgs);
-begin
-  Fire;
-end;
-
-procedure TWUIGridContextHandler.Invoke(sender: IUIElement; args: Input_IContextRequestedEventArgs);
-begin
-  Fire(args);
-end;
-
-procedure TWUIGridTappedHandler.Invoke(sender: IInspectable; e: Input_ITappedRoutedEventArgs);
-begin
-  Fire(e);
 end;
 
 var
@@ -2733,15 +2582,15 @@ begin
     (Buttons.GetAt(I) as Primitives_IButtonBase).add_Click(TWUIRoutedHandler.Create(TitleClickProc(I), Alive));
     // clic droit (ou touche Menu) sur un en-tête : menu des colonnes
     if FColumnMenu then
-      Buttons.GetAt(I).add_ContextRequested(TWUIGridContextHandler.Create(HeaderMenuProc(I), Alive));
+      Buttons.GetAt(I).add_ContextRequested(TWUIDelegate.New<TypedEventHandler_2__IUIElement__Input_IContextRequestedEventArgs, Input_IContextRequestedEventArgs>(HeaderMenuProc(I), Alive));
     // glisser d'un en-tête : déplacement de la colonne (glisser-déposer natif)
     if FColumnMove then
     begin
       // un Button capture le pointeur (CanDrag sans effet) : le glisser natif est lancé
       // par StartDragAsync quand le pointeur s'éloigne, bouton gauche enfoncé
-      Buttons.GetAt(I).add_PointerMoved(TWUIGridHeaderPointerHandler.Create(HeaderMoveProc(I), Alive));
-      Buttons.GetAt(I).add_DragStarting(TWUIGridHeaderDragHandler.Create(HeaderDragProc(I), Alive));
-      Buttons.GetAt(I).add_DropCompleted(TWUIGridHeaderDropDoneHandler.Create(
+      Buttons.GetAt(I).add_PointerMoved(TWUIDelegate.New<Input_PointerEventHandler, Input_IPointerRoutedEventArgs>(HeaderMoveProc(I), Alive));
+      Buttons.GetAt(I).add_DragStarting(TWUIDelegate.New<TypedEventHandler_2__IUIElement__IDragStartingEventArgs, IDragStartingEventArgs>(HeaderDragProc(I), Alive));
+      Buttons.GetAt(I).add_DropCompleted(TWUIDelegate.New<TypedEventHandler_2__IUIElement__IDropCompletedEventArgs>(
         procedure
         begin
           FMoveCol := -1;
@@ -2760,17 +2609,17 @@ begin
   begin
     FMoveMark := Buttons.GetAt(Length(FShown) + Length(FGripCols));
     (HeaderPanel as IUIElement).AllowDrop := True;
-    (HeaderPanel as IUIElement).add_DragOver(TWUIGridDragHandler.Create(
+    (HeaderPanel as IUIElement).add_DragOver(TWUIDelegate.New<DragEventHandler, IDragEventArgs>(
       procedure(E: IDragEventArgs)
       begin
         HeaderDragOver(E);
       end, Alive));
-    (HeaderPanel as IUIElement).add_Drop(TWUIGridDragHandler.Create(
+    (HeaderPanel as IUIElement).add_Drop(TWUIDelegate.New<DragEventHandler, IDragEventArgs>(
       procedure(E: IDragEventArgs)
       begin
         HeaderDrop(E);
       end, Alive));
-    (HeaderPanel as IUIElement).add_DragLeave(TWUIGridDragHandler.Create(
+    (HeaderPanel as IUIElement).add_DragLeave(TWUIDelegate.New<DragEventHandler, IDragEventArgs>(
       procedure(E: IDragEventArgs)
       begin
         ShowMoveMark(-1);
@@ -2779,7 +2628,7 @@ begin
   for var I := 0 to High(FGripCols) do
     if Length(FShown) + I < Integer(Buttons.Size) then
       AttachGrip(Buttons.GetAt(Length(FShown) + I), FGripCols[I]);
-  (ListView as Primitives_ISelector).add_SelectionChanged(TWUIGridSelectionHandler.Create(
+  (ListView as Primitives_ISelector).add_SelectionChanged(TWUIDelegate.New<SelectionChangedEventHandler, ISelectionChangedEventArgs>(
     procedure(Args: ISelectionChangedEventArgs)
     begin
       SelectionChangedLive(Args);
@@ -2800,12 +2649,12 @@ begin
     begin
       GridKeyDown(E);
     end, Alive));
-  (ListView as IUIElement).add_Tapped(TWUIGridTappedHandler.Create(
+  (ListView as IUIElement).add_Tapped(TWUIDelegate.New<Input_TappedEventHandler, Input_ITappedRoutedEventArgs>(
     procedure(E: Input_ITappedRoutedEventArgs)
     begin
       CellTapped(E);
     end, Alive));
-  (ListView as IListViewBase).add_ContainerContentChanging(TWUIGridContainerHandler.Create(
+  (ListView as IListViewBase).add_ContainerContentChanging(TWUIDelegate.New<TypedEventHandler_2__IListViewBase__IContainerContentChangingEventArgs, IContainerContentChangingEventArgs>(
     procedure(Args: IContainerContentChangingEventArgs)
     begin
       ContainerChanging(Args);
@@ -2813,34 +2662,34 @@ begin
   // glisser-déposer de lignes
   (ListView as IListViewBase).CanDragItems := FDragRows;
   (ListView as IUIElement).AllowDrop := FAcceptRows;
-  (ListView as IListViewBase).add_DragItemsStarting(TWUIGridDragStartHandler.Create(
+  (ListView as IListViewBase).add_DragItemsStarting(TWUIDelegate.New<DragItemsStartingEventHandler, IDragItemsStartingEventArgs>(
     procedure(E: IDragItemsStartingEventArgs)
     begin
       RowsDragStarting(E);
     end, Alive));
-  (ListView as IListViewBase).add_DragItemsCompleted(TWUIGridDragDoneHandler.Create(
+  (ListView as IListViewBase).add_DragItemsCompleted(TWUIDelegate.New<TypedEventHandler_2__IListViewBase__IDragItemsCompletedEventArgs>(
     procedure
     begin
       if GGridDragSource = Self then
         GGridDragSource := nil;
     end, Alive));
-  (ListView as IUIElement).add_DragOver(TWUIGridDragHandler.Create(
+  (ListView as IUIElement).add_DragOver(TWUIDelegate.New<DragEventHandler, IDragEventArgs>(
     procedure(E: IDragEventArgs)
     begin
       RowsDragOver(E);
     end, Alive));
-  (ListView as IUIElement).add_Drop(TWUIGridDragHandler.Create(
+  (ListView as IUIElement).add_Drop(TWUIDelegate.New<DragEventHandler, IDragEventArgs>(
     procedure(E: IDragEventArgs)
     begin
       RowsDropped(E);
     end, Alive));
   // clic droit : la ligne sous la souris est sélectionnée avant le menu contextuel
-  (ListView as IUIElement).add_ContextRequested(TWUIGridContextHandler.Create(
+  (ListView as IUIElement).add_ContextRequested(TWUIDelegate.New<TypedEventHandler_2__IUIElement__Input_IContextRequestedEventArgs, Input_IContextRequestedEventArgs>(
     procedure(E: Input_IContextRequestedEventArgs)
     begin
       RowsContextRequested(E);
     end, Alive));
-  (ListView as IUIElement).add_DragLeave(TWUIGridDragHandler.Create(
+  (ListView as IUIElement).add_DragLeave(TWUIDelegate.New<DragEventHandler, IDragEventArgs>(
     procedure(E: IDragEventArgs)
     begin
       ShowDropMark(-1);
@@ -2859,12 +2708,12 @@ begin
   // et à la fin (ViewChanged)
   if FFrozen > 0 then
   begin
-    (Peer as IScrollViewer).add_ViewChanging(TWUIGridViewChangingHandler.Create(
+    (Peer as IScrollViewer).add_ViewChanging(TWUIDelegate.New<EventHandler_1__IScrollViewerViewChangingEventArgs, IScrollViewerViewChangingEventArgs>(
       procedure(Args: IScrollViewerViewChangingEventArgs)
       begin
         ScrollChanged(Args.NextView.HorizontalOffset);
       end, Alive));
-    (Peer as IScrollViewer).add_ViewChanged(TWUIGridViewChangedHandler.Create(
+    (Peer as IScrollViewer).add_ViewChanged(TWUIDelegate.New<EventHandler_1__IScrollViewerViewChangedEventArgs>(
       procedure
       begin
         ScrollChanged((Peer as IScrollViewer).HorizontalOffset);
@@ -4619,7 +4468,7 @@ var
 begin
   if not Supports(AGrip, Primitives_IThumb, Thumb) then
     Exit;
-  Thumb.add_DragStarted(TWUIGridThumbStartedHandler.Create(
+  Thumb.add_DragStarted(TWUIDelegate.New<Primitives_DragStartedEventHandler>(
     procedure
     begin
       GripStarted(ACol);
@@ -4629,7 +4478,7 @@ begin
     begin
       GripDelta(ACol, AChange);
     end, Alive));
-  Thumb.add_DragCompleted(TWUIGridThumbCompletedHandler.Create(
+  Thumb.add_DragCompleted(TWUIDelegate.New<Primitives_DragCompletedEventHandler>(
     procedure
     begin
       GripDone(ACol);
@@ -5488,8 +5337,6 @@ begin
       Exit(I);
   Result := -1;
 end;
-
-
 
 procedure TWUIDataGrid.AddSortKey(const AFieldName: string; ADescending: Boolean);
 var

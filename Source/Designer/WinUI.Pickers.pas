@@ -11,7 +11,7 @@
 
 unit WinUI.Pickers;
 
-// Microsoft.Windows.Storage.Pickers (Windows App SDK 1.8) : FileOpenPicker,
+// Microsoft.Windows.Storage.Pickers (Windows App SDK 1.8+) : FileOpenPicker,
 // FileSavePicker, FolderPicker. Contrairement aux anciens Windows.Storage.Pickers,
 // ils reçoivent directement la fenêtre propriétaire (WindowId), fonctionnent dans
 // une application non packagée ou lancée en administrateur, et renvoient un

@@ -261,10 +261,12 @@ const
     '<FontIcon Glyph="&#xE8E5;" FontSize="13"/><TextBlock Text="{{Open}}"/></StackPanel></Button>' +
     '<TextBlock x:Name="txtFile" Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"' +
     ' FontWeight="SemiBold" Margin="2,0,8,0" Text="{{NoFile}}"/>' +
-    // vues : aperçu seul, partagé (aperçu + XAML), XAML seul ; éditeur dessous ou à côté
-    '<StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" Margin="0,0,8,0">' +
-    '<ToggleButton x:Name="btnViewPreview" IsChecked="True" Content="{{Preview}}" ToolTipService.ToolTip="{{PreviewOnly}}"/>' +
-    '<ToggleButton x:Name="btnViewSplit" Content="{{Split}}" ToolTipService.ToolTip="{{PreviewAndXaml}}"/>' +
+    // onglet Conception seulement (volet XAML dans l'IDE) : aperçu seul, partagé, XAML seul ;
+    // volet XAML dessous ou à côté
+    '<StackPanel x:Name="viewButtons" Grid.Column="2" Orientation="Horizontal" Spacing="2" Margin="0,0,8,0"' +
+    ' Visibility="Collapsed">' +
+    '<ToggleButton x:Name="btnViewPreview" Content="{{Preview}}" ToolTipService.ToolTip="{{PreviewOnly}}"/>' +
+    '<ToggleButton x:Name="btnViewSplit" IsChecked="True" Content="{{Split}}" ToolTipService.ToolTip="{{PreviewAndXaml}}"/>' +
     '<ToggleButton x:Name="btnViewXaml" Content="XAML" ToolTipService.ToolTip="{{XamlOnly}}"/>' +
     '<ToggleButton x:Name="btnSideBySide" ToolTipService.ToolTip="{{SideBySide}}">' +
     '<FontIcon Glyph="&#xE8A0;" FontSize="13"/></ToggleButton></StackPanel>' +
@@ -295,15 +297,8 @@ const
     '<Grid Grid.Row="2"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/>' +
     '<ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>' +
     PaletteXaml +
-    // zone de travail : aperçu, séparateur, éditeur XAML (dessous ou à côté)
+    // zone de travail : l'aperçu
     '<Grid x:Name="work" Grid.Column="1">' +
-    '<Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="0"/>' +
-    '</Grid.RowDefinitions><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>' +
-    '<ColumnDefinition Width="0"/></Grid.ColumnDefinitions>' +
-    '<Border x:Name="splitter" Grid.Row="1" Height="6" Visibility="Collapsed"' +
-    ' Background="{ThemeResource CardStrokeColorDefaultBrush}"/>' +
-    '<Border x:Name="editorHost" Grid.Row="2" Visibility="Collapsed"' +
-    ' Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"/>' +
     // aperçu, sous le calque des cadres de sélection
     '<ScrollViewer x:Name="previewArea" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"' +
     ' Background="{ThemeResource SolidBackgroundFillColorBaseAltBrush}">' +

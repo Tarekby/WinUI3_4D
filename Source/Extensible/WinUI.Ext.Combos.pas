@@ -141,17 +141,6 @@ uses
   System.Math, System.Types, Winapi.Foundation, Winapi.Microsoft.UI.Xaml.Media, WinUI.Xaml.Lang,
   WinUI.Ext.ComboXaml;
 
-type
-  // Control.IsEnabledChanged : le bouton d'effacement suit l'état de la liste
-  TExtEnabledChangedHandler = class(TWUIProcHandler, DependencyPropertyChangedEventHandler)
-  public
-    procedure Invoke(sender: IInspectable; e: IDependencyPropertyChangedEventArgs); safecall;
-  end;
-
-procedure TExtEnabledChangedHandler.Invoke(sender: IInspectable; e: IDependencyPropertyChangedEventArgs);
-begin
-  Fire;
-end;
 
 // ComboBoxMinHeight (32, 24 en densité compacte) vu depuis AElement : ses ancêtres, puis
 // l'application ; 0 si introuvable. Lu à chaque fois : un {ThemeResource} posé au
@@ -368,7 +357,7 @@ begin
       UpdateClearButton(IComboBox(C), H);
     end));
   // visibilité : masqué quand la liste est désactivée, de retour quand elle est réactivée
-  (ACombo as IControl).add_IsEnabledChanged(TExtEnabledChangedHandler.Create(
+  (ACombo as IControl).add_IsEnabledChanged(TWUIDelegate.New<DependencyPropertyChangedEventHandler>(
     procedure
     begin
       UpdateClearButton(IComboBox(C), H);

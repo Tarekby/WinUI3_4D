@@ -1,6 +1,7 @@
 ﻿program ComboDemo;
 // Extensions WinUI for Delphi (Source\Extensible) : ComboBox avec bouton d'effacement
-// (TWUIClearComboBox) et ComboBox à sélection multiple en puces (TWUIMultiComboBox).
+// (TWUIClearComboBox), ComboBox à sélection multiple en puces (TWUIMultiComboBox) et
+// ComboBox à icônes, groupes et recherche (TWUIComboBoxEx).
 uses
   Vcl.Forms,
   WinUI.App,

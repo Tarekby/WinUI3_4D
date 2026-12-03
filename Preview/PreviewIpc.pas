@@ -9,8 +9,7 @@ unit PreviewIpc;
 //  - fenêtre de communication (classe XamlPreviewIpc, enfant de la fenêtre WinUI) :
 //    l'hôte la retrouve par sa classe et lui envoie WM_COPYDATA (codes : WinUI.Xaml.Ipc) ;
 //  - crochet clavier (F12 relayée à l'IDE en mode incrusté) ;
-//  - minuteur de scrutation (TPreviewWindow.Tick) et pause de frappe de l'éditeur XAML
-//    (TPreviewWindow.FlushEdit).
+//  - minuteur de scrutation (TPreviewWindow.Tick).
 
 interface
 
@@ -26,20 +25,10 @@ procedure InstallKeyHook(ATarget: HWND);
 /// Nouvelle fenêtre hôte (l'IDE déplace l'aperçu) : elle reçoit F12
 procedure SetKeyTarget(ATarget: HWND);
 
-/// F12 (AAlt = False) ou Alt+F12 relayée à l'hôte, comme une touche tapée dans l'aperçu
-procedure RelayKey(AAlt: Boolean);
-
 /// Minuteur de scrutation (300 ms) : TPreviewWindow.Tick
 function StartTickTimer: UINT_PTR;
 
-/// Pause de frappe de l'éditeur XAML : TPreviewWindow.FlushEdit après ADelay ms
-/// (le minuteur précédent est remplacé)
-procedure ScheduleEditFlush(ADelay: Cardinal);
-
-/// Pause de frappe annulée
-procedure CancelEditFlush;
-
-/// Fermeture de la fenêtre : minuteur de frappe et crochet clavier retirés
+/// Fermeture de la fenêtre : crochet clavier retiré
 procedure ShutdownIpc;
 
 implementation
@@ -60,7 +49,6 @@ var
   GContentQueued: Boolean;
   GKeyHook: HHOOK;
   GKeyTarget: HWND;
-  GEditTimer: UINT_PTR;
 
 // Crochet clavier du thread de l'aperçu (mode incrusté) : les touches tapées dans
 // l'aperçu n'arrivent pas à l'IDE (autre processus), F12 lui est donc relayée
@@ -177,8 +165,6 @@ begin
                 Preview.DropSnippetAt(TPointF.Create(StrToFloatDef(XY[0], 0, TFormatSettings.Invariant),
                   StrToFloatDef(XY[1], 0, TFormatSettings.Invariant)), Copy(Data, P + 1, MaxInt));
             end;
-          COPYDATA_SCRIPT:
-            Preview.EditorScript(Data);
           COPYDATA_LAYOUT:
             Preview.SetLayout(Data);
           COPYDATA_INSPECTOR:
@@ -237,48 +223,13 @@ begin
   GKeyTarget := ATarget;
 end;
 
-procedure RelayKey(AAlt: Boolean);
-begin
-  if GKeyTarget <> 0 then
-    PostMessage(GKeyTarget, WM_WINUI_KEY, IfThen(AAlt, 2, 1), 0);
-end;
-
 function StartTickTimer: UINT_PTR;
 begin
   Result := SetTimer(0, 0, 300, @TimerProc);
 end;
 
-// Pause de frappe dans l'éditeur XAML écoulée : rendu et envoi à l'IDE
-procedure EditTimerProc(Wnd: HWND; Msg: UINT; Id: UINT_PTR; Time: DWORD); stdcall;
-begin
-  KillTimer(0, GEditTimer);
-  GEditTimer := 0;
-  try
-    if Preview <> nil then
-      Preview.FlushEdit;
-  except
-  end;
-end;
-
-procedure ScheduleEditFlush(ADelay: Cardinal);
-begin
-  if GEditTimer <> 0 then
-    KillTimer(0, GEditTimer);
-  GEditTimer := SetTimer(0, 0, ADelay, @EditTimerProc);
-end;
-
-procedure CancelEditFlush;
-begin
-  if GEditTimer <> 0 then
-  begin
-    KillTimer(0, GEditTimer);
-    GEditTimer := 0;
-  end;
-end;
-
 procedure ShutdownIpc;
 begin
-  CancelEditFlush;
   if GKeyHook <> 0 then
     UnhookWindowsHookEx(GKeyHook);
   GKeyHook := 0;

@@ -1,7 +1,8 @@
 ﻿unit ExtensionsPage;
 
 // Extensions: components of Source\Extensible in XAML. The fields of the kit tags
-// (TXamlMultiComboBox) are created and bound by the page, like those of native elements.
+// (TXamlMultiComboBox, TXamlComboBoxEx) are created and bound by the page, like those of
+// native elements.
 
 interface
 
@@ -9,7 +10,7 @@ uses
   System.SysUtils, Winapi.WinRT, System.Win.WinRT, Winapi.CommonTypes,
   Winapi.Microsoft.CommonTypes, Winapi.Microsoft.UI.Xaml, Winapi.Microsoft.UI.Xaml.ControlsRT,
   WinUI.Interop, WinUI.Xaml.Runtime, WinUI.Xaml.Controls, WinUI.Xaml.Binding, WinUI.Ext.XamlCombos,
-  WinUI.Ext.XamlPickers;
+  WinUI.Ext.XamlPickers, WinUI.Ext.XamlComboEx;
 
 type
   /// View model of the page: the bound MultiComboBox and the TextBox share Tags; the
@@ -41,9 +42,12 @@ type
     cbCountry: TXComboBox;
     mcbTags: TXamlMultiComboBox;
     mcbCities: TXamlMultiComboBox;
+    cbxCity: TXamlComboBoxEx;
+    cbxStatus: TXamlComboBoxEx;
     txtResult: TXTextBlock;
     FModel: TTagsModel;   // held by DataContext
     procedure MultiChanged(Sender: TObject);
+    procedure ComboExChanged(Sender: TObject);
   protected
     procedure Loaded; override;
   published
@@ -54,6 +58,8 @@ type
   end;
 
 implementation
+
+{$R *.xaml.res}
 
 uses
   System.DateUtils;
@@ -107,6 +113,20 @@ begin
   mcbTags.OnChange := MultiChanged;
   mcbCities.OnChange := MultiChanged;
   mcbCities.SelectedItems := ['Lisbon', 'Paris'];
+  cbxCity.OnChange := ComboExChanged;
+  cbxStatus.OnChange := ComboExChanged;
+end;
+
+procedure TExtensionsPage.ComboExChanged(Sender: TObject);
+var
+  Box: TXamlComboBoxEx;
+begin
+  Box := Sender as TXamlComboBoxEx;
+  if Box.ItemIndex < 0 then
+    txtResult.Text := 'Result: no item chosen'
+  else
+    txtResult.Text := Format('Result: %s (group "%s", item %d)',
+      [Box.Text, Box.Items[Box.ItemIndex].Group, Box.ItemIndex]);
 end;
 
 procedure TExtensionsPage.MultiChanged(Sender: TObject);

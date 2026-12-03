@@ -80,7 +80,7 @@
         <DCC_ExeOutput>.\$(Platform)\$(Config)</DCC_ExeOutput>
         <DCC_UnitSearchPath>..\..\..\Source\Core;..\..\..\Source\Designer;..\..\..\Source\Xaml;..\..\..\Source\Extensible;$(DCC_UnitSearchPath)</DCC_UnitSearchPath>
         <DCC_IncludePath>..\..\..\Source\Xaml;$(DCC_IncludePath)</DCC_IncludePath>
-        <DCC_ResourcePath>..\..\..\Source\Core;..\..\..\Source\Designer;$(DCC_ResourcePath)</DCC_ResourcePath>
+        <DCC_ResourcePath>$(DCC_DcuOutput);..\..\..\Source\Core;..\..\..\Source\Designer;$(DCC_ResourcePath)</DCC_ResourcePath>
         <VerInfo_Locale>1036</VerInfo_Locale>
         <VerInfo_Keys>CompanyName=;FileDescription=;FileVersion=1.0.0.0;InternalName=;LegalCopyright=;LegalTrademarks=;OriginalFilename=;ProductName=;ProductVersion=1.0.0.0;Comments=;CFBundleName=</VerInfo_Keys>
         <DCC_Namespace>System;Xml;Data;Datasnap;Web;Soap;$(DCC_Namespace)</DCC_Namespace>
@@ -159,65 +159,6 @@
         <DelphiCompile Include="$(MainSource)">
             <MainSource>MainSource</MainSource>
         </DelphiCompile>
-        <RcCompile Include="ShellWindow.rc">
-            <DependentUpon>ShellWindow.pas</DependentUpon>
-            <Form>ShellWindow.res</Form>
-        </RcCompile>
-        <RcCompile Include="AboutWindow.rc">
-            <DependentUpon>AboutWindow.pas</DependentUpon>
-            <Form>AboutWindow.res</Form>
-        </RcCompile>
-        <RcCompile Include="HomePage.rc">
-            <DependentUpon>HomePage.pas</DependentUpon>
-            <Form>HomePage.res</Form>
-        </RcCompile>
-        <RcCompile Include="ControlsPage.rc">
-            <DependentUpon>ControlsPage.pas</DependentUpon>
-            <Form>ControlsPage.res</Form>
-        </RcCompile>
-        <RcCompile Include="CustomersPage.rc">
-            <DependentUpon>CustomersPage.pas</DependentUpon>
-            <Form>CustomersPage.res</Form>
-        </RcCompile>
-        <RcCompile Include="CustomerPage.rc">
-            <DependentUpon>CustomerPage.pas</DependentUpon>
-            <Form>CustomerPage.res</Form>
-        </RcCompile>
-        <RcCompile Include="CollectionsPage.rc">
-            <DependentUpon>CollectionsPage.pas</DependentUpon>
-            <Form>CollectionsPage.res</Form>
-        </RcCompile>
-        <RcCompile Include="DialogsPage.rc">
-            <DependentUpon>DialogsPage.pas</DependentUpon>
-            <Form>DialogsPage.res</Form>
-        </RcCompile>
-        <RcCompile Include="SettingsPage.rc">
-            <DependentUpon>SettingsPage.pas</DependentUpon>
-            <Form>SettingsPage.res</Form>
-        </RcCompile>
-        <RcCompile Include="StylesPage.rc">
-            <DependentUpon>StylesPage.pas</DependentUpon>
-            <Form>StylesPage.res</Form>
-        </RcCompile>
-        <RcCompile Include="Styles.rc">
-            <Form>Styles.res</Form>
-        </RcCompile>
-        <RcCompile Include="MotionPage.rc">
-            <DependentUpon>MotionPage.pas</DependentUpon>
-            <Form>MotionPage.res</Form>
-        </RcCompile>
-        <RcCompile Include="TransferPage.rc">
-            <DependentUpon>TransferPage.pas</DependentUpon>
-            <Form>TransferPage.res</Form>
-        </RcCompile>
-        <RcCompile Include="ExtensionsPage.rc">
-            <DependentUpon>ExtensionsPage.pas</DependentUpon>
-            <Form>ExtensionsPage.res</Form>
-        </RcCompile>
-        <RcCompile Include="DataGridPage.rc">
-            <DependentUpon>DataGridPage.pas</DependentUpon>
-            <Form>DataGridPage.res</Form>
-        </RcCompile>
         <DCCReference Include="AppModel.pas"/>
         <DCCReference Include="ShellWindow.pas"/>
         <DCCReference Include="AboutWindow.pas"/>

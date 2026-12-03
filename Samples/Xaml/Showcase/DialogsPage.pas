@@ -35,6 +35,8 @@ type
 
 implementation
 
+{$R *.xaml.res}
+
 procedure TDialogsPage.Report(ASeverity: InfoBarSeverity; const AText: string);
 begin
   Bar.Severity := ASeverity;

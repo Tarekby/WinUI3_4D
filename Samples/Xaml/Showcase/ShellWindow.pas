@@ -35,6 +35,8 @@ var
 
 implementation
 
+{$R *.xaml.res}
+
 uses
   AppModel, HomePage, CustomersPage, AboutWindow;
 

@@ -31,7 +31,7 @@ uses
 const
   /// Espaces de noms XAML par défaut (XAML construit par code). Même valeur que
   /// WUI_XMLNS (WinUI.Interop), recopiée ici : l'unité reste sans dépendance WinRT
-  /// (analyseur partagé avec CodeGenTest et l'expert) ; le code WinRT utilise WUI_XMLNS
+  /// (analyseur partagé avec l'expert) ; le code WinRT utilise WUI_XMLNS
   XAML_XMLNS = 'xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" ' +
     'xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"';
 

@@ -19,6 +19,8 @@ type
 
 implementation
 
+{$R *.xaml.res}
+
 // Tag of the swatch: the color as RRGGBB, empty for the color of Windows
 procedure TStylesPage.Swatch_Click(Sender: TXButton);
 begin

@@ -1,0 +1,2 @@
+WINUI_BOOTSTRAP_X86 RCDATA "../../Redist/1.8/x86/Microsoft.WindowsAppRuntime.Bootstrap.dll"
+WINUI_BOOTSTRAP_X64 RCDATA "../../Redist/1.8/x64/Microsoft.WindowsAppRuntime.Bootstrap.dll"

@@ -22,6 +22,8 @@ type
 
 implementation
 
+{$R *.xaml.res}
+
 procedure TPersonPage.NavigatedTo(const AParameter: IInspectable; AMode: Navigation_NavigationMode);
 begin
   var Name := WUIUnboxString(AParameter);

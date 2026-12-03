@@ -13,7 +13,7 @@
         <FontIcon Glyph="&#xE946;" FontSize="48" HorizontalAlignment="Left"
                   Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
         <TextBlock Text="XAML Showcase" Style="{StaticResource TitleTextBlockStyle}" />
-        <TextBlock Text="Version 1.0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        <TextBlock Text="Version 1.1" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
         <TextBlock TextWrapping="Wrap"
                    Text="Built with Delphi and WinUI for Delphi: XAML windows and pages, native navigation, MVVM bindings, converters and validation, on WinUI 3 (Windows App SDK)." />
         <TextBlock x:Name="Opened" Style="{StaticResource CaptionTextBlockStyle}"

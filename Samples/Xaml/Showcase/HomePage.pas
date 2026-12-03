@@ -26,6 +26,8 @@ type
 
 implementation
 
+{$R *.xaml.res}
+
 uses
   AppModel, ControlsPage, CustomersPage, CollectionsPage, DialogsPage;
 

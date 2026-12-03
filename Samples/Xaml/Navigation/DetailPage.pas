@@ -22,6 +22,8 @@ type
 
 implementation
 
+{$R *.xaml.res}
+
 procedure TDetailPage.NavigatedTo(const AParameter: IInspectable; AMode: Navigation_NavigationMode);
 const
   Modes: array[Navigation_NavigationMode] of string = ('New', 'Back', 'Forward', 'Refresh');

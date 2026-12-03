@@ -372,6 +372,7 @@ function WUIDoubleTappedHandler(const AProc: TProc; const AAlive: IWUIAlive = ni
 implementation
 
 uses
+  WinUI.Controls.Base,   // expansion inline de TWUIControl.IsLive (sinon H2443)
   System.Math,
   System.Win.WinRT,
   System.Win.ComObj,
@@ -406,11 +407,6 @@ type
     procedure Invoke(sender: IInspectable; e: IItemClickEventArgs); safecall;
   end;
 
-  TWUIDoubleTappedHandler = class(TWUIProcHandler, Input_DoubleTappedEventHandler)
-  public
-    procedure Invoke(sender: IInspectable; e: Input_IDoubleTappedRoutedEventArgs); safecall;
-  end;
-
   TWUITreeInvokedHandler = class(TWUIProcHandler<IInspectable>,
     TypedEventHandler_2__ITreeView__ITreeViewItemInvokedEventArgs)
   public
@@ -429,12 +425,6 @@ type
     procedure Invoke(sender: ITreeView; args: ITreeViewCollapsedEventArgs); safecall;
   end;
 
-  TWUITreeSelectionHandler = class(TWUIProcHandler,
-    TypedEventHandler_2__ITreeView__ITreeViewSelectionChangedEventArgs)
-  public
-    procedure Invoke(sender: ITreeView; args: ITreeViewSelectionChangedEventArgs); safecall;
-  end;
-
 procedure TWUIItemClickHandler.Invoke(sender: IInspectable; e: IItemClickEventArgs);
 begin
   Fire(e.ClickedItem);
@@ -442,12 +432,7 @@ end;
 
 function WUIDoubleTappedHandler(const AProc: TProc; const AAlive: IWUIAlive): Input_DoubleTappedEventHandler;
 begin
-  Result := TWUIDoubleTappedHandler.Create(AProc, AAlive);
-end;
-
-procedure TWUIDoubleTappedHandler.Invoke(sender: IInspectable; e: Input_IDoubleTappedRoutedEventArgs);
-begin
-  Fire;
+  Result := TWUIDelegate.New<Input_DoubleTappedEventHandler>(AProc, AAlive);
 end;
 
 procedure TWUITreeInvokedHandler.Invoke(sender: ITreeView; args: ITreeViewItemInvokedEventArgs);
@@ -463,11 +448,6 @@ end;
 procedure TWUITreeCollapsedHandler.Invoke(sender: ITreeView; args: ITreeViewCollapsedEventArgs);
 begin
   Fire(args.Node);
-end;
-
-procedure TWUITreeSelectionHandler.Invoke(sender: ITreeView; args: ITreeViewSelectionChangedEventArgs);
-begin
-  Fire;
 end;
 
 { TWUIListItem }
@@ -824,7 +804,6 @@ begin
     '</DataTemplate></GroupStyle.HeaderTemplate></GroupStyle></').Append(XamlTag).Append('.GroupStyle>');
 end;
 
-
 // Une icône ou une description apparaît alors que le modèle affiché n'en
 // prévoit pas (liste remplie après l'ouverture de la fenêtre, LiveBindings…) :
 // nouveau modèle natif. Le modèle ne fait que s'enrichir.
@@ -896,7 +875,7 @@ begin
       if (Item <> nil) and Assigned(FOnItemClick) then
         FOnItemClick(Self, Item);
     end, Alive));
-  (Peer as IUIElement).add_DoubleTapped(TWUIDoubleTappedHandler.Create(
+  (Peer as IUIElement).add_DoubleTapped(TWUIDelegate.New<Input_DoubleTappedEventHandler>(
     procedure
     begin
       DblClick;
@@ -1538,16 +1517,6 @@ end;
 
 { TWUISemanticZoom }
 
-type
-  TSemanticZoomHandler = class(TWUIProcHandler, SemanticZoomViewChangedEventHandler)
-  public
-    procedure Invoke(sender: IInspectable; e: ISemanticZoomViewChangedEventArgs); safecall;
-  end;
-
-procedure TSemanticZoomHandler.Invoke(sender: IInspectable; e: ISemanticZoomViewChangedEventArgs);
-begin
-  Fire;
-end;
 
 constructor TWUISemanticZoom.Create(AOwner: TComponent);
 begin
@@ -1612,7 +1581,7 @@ procedure TWUISemanticZoom.PeerCreated;
 begin
   if not FIsZoomedInViewActive then
     (Peer as ISemanticZoom).IsZoomedInViewActive := False;
-  (Peer as ISemanticZoom).add_ViewChangeCompleted(TSemanticZoomHandler.Create(
+  (Peer as ISemanticZoom).add_ViewChangeCompleted(TWUIDelegate.New<SemanticZoomViewChangedEventHandler>(
     procedure
     begin
       if Assigned(FOnViewChangeCompleted) then
@@ -2208,14 +2177,14 @@ begin
       if Assigned(FOnCollapsed) then
         FOnCollapsed(Self, Node);
     end, Alive));
-  (Peer as ITreeView3).add_SelectionChanged(TWUITreeSelectionHandler.Create(
+  (Peer as ITreeView3).add_SelectionChanged(TWUIDelegate.New<TypedEventHandler_2__ITreeView__ITreeViewSelectionChangedEventArgs>(
     procedure
     begin
       FSelectedNode := GetSelected;
       if IsUserChange and Assigned(FOnChange) then
         FOnChange(Self, FSelectedNode);
     end, Alive));
-  (Peer as IUIElement).add_DoubleTapped(TWUIDoubleTappedHandler.Create(
+  (Peer as IUIElement).add_DoubleTapped(TWUIDelegate.New<Input_DoubleTappedEventHandler>(
     procedure
     begin
       DblClick;

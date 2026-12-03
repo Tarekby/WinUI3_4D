@@ -31,6 +31,8 @@ type
 
 implementation
 
+{$R *.xaml.res}
+
 procedure TCollectionsPage.Report(const AText: string);
 begin
   if Status <> nil then

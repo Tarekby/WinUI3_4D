@@ -6,7 +6,9 @@ unit WinUI.Xaml.CodeGen;
 
 // Génération du code Delphi d'une fenêtre XAML (sans WinRT : utilisée par l'expert
 // de l'IDE, testable seule).
-//  - Modèles : nouvelle fenêtre (.xaml, .pas, .rc) et nouveau projet (.dpr).
+//  - Modèles : nouvelle fenêtre (.xaml, .pas) et nouveau projet (.dpr).
+//  - Ressource du XAML : <Nom>.xaml.res, générée avant la compilation (XamlWriteRes)
+//    et liée par {$R *.xaml.res} dans l'unité, comme {$R *.dfm} : pas de .rc.
 //  - Synchronisation du code-behind : ajoute à la classe TXamlWindow les champs des
 //    éléments nommés (x:Name) et les méthodes des gestionnaires (Click="btn_Click")
 //    qui manquent, avec leurs types Delphi, et les unités qui les déclarent. Rien
@@ -41,7 +43,20 @@ function XamlHandlerArgs(const ATag, AEvent: string; out AUnit: string): string;
 /// Nouvelle fenêtre : ABaseName nomme les fichiers, la ressource et la classe (T + ABaseName)
 function XamlWindowTemplate(const ABaseName, ATitle: string): string;
 function XamlUnitTemplate(const ABaseName: string): string;
-function XamlRcTemplate(const ABaseName: string): string;
+
+const
+  /// Directive de l'unité qui lie son XAML à l'exécutable, comme {$R *.dfm}
+  XamlResDirective = '{$R *.xaml.res}';
+  /// Extension du fichier de ressource généré d'un .xaml (Nom.xaml -> Nom.xaml.res)
+  XamlResExt = '.xaml.res';
+
+/// Fichier .res Win32 qui contient AData en ressource RCDATA nommée AName (en
+/// majuscules, comme brcc32 ; langue neutre)
+function XamlResBytes(const AName: string; const AData: TBytes): TBytes;
+/// Ressource d'un .xaml : AOutDir\Nom.xaml.res, ressource « Nom » (celle que charge
+/// TXamlWindow / TXamlPage). Réécrite seulement si son contenu change ; True si elle
+/// a été écrite.
+function XamlWriteRes(const AXamlFile, AOutDir: string): Boolean;
 
 /// Nouvelle page (racine <Page>, classe T + ABaseName dérivée de TXamlPage,
 /// enregistrée pour la navigation par nom)
@@ -167,17 +182,27 @@ type
   TXamlDiagnostic = record
     Line, Col, EndCol: Integer;  // 1-based ; EndCol : juste après le passage souligné
     IsError: Boolean;            // erreur ; sinon avertissement
+    Code: string;                // WUI1xx : erreur, WUI2xx : avertissement (WinUI.Xaml.Lint)
     Message: string;
   end;
 
 /// Problèmes que XamlReader ne signale pas : x:Name en double (erreur, sur l'attribut
 /// en trop) et, si le code-behind APas est donné, ses champs de contrôle sans élément
 /// x:Name (avertissement, sur la balise racine : l'application s'arrêtera au démarrage)
-function XamlDiagnostics(const AXaml, APas: string): TArray<TXamlDiagnostic>;
+function XamlDiagnostics(const AXaml, APas: string): TArray<TXamlDiagnostic>; overload;
+/// Idem, plus les vérifications de WinUI.Xaml.Lint (gestionnaires, événements,
+/// accessibilité, ressources, bindings). AXamlFile : chemin du .xaml (dictionnaires du
+/// dossier) ; ASources : autres sources du projet (.pas : modèles de vue ; .xaml : ressources)
+function XamlDiagnostics(const AXaml, APas, AXamlFile: string;
+  const ASources: TArray<string>): TArray<TXamlDiagnostic>; overload;
 
-/// Diagnostics pour l'éditeur Monaco (xk.setDiagnostics) : tableau JSON de
-/// { line, col, endCol, error, message }
-function XamlDiagnosticsJson(const ADiagnostics: TArray<TXamlDiagnostic>): string;
+/// Classe du code-behind de AXaml dans APas (x:Class, sinon la première TXamlWindow ou
+/// TXamlPage) : nom, début (ligne après l'en-tête) et fin (ligne du « end; ») du corps ;
+/// False si introuvable
+function XamlCodeClass(const APas, AXaml: string; out AName: string;
+  out ABodyStart, ABodyEnd: Integer): Boolean;
+/// La balise puis ses classes de base connues, de la plus dérivée à la plus générale
+function XamlTypeChain(const ATag: string): TArray<string>;
 
 /// True si le champ AName est employé dans APas ailleurs que dans sa déclaration
 /// (commentaires et chaînes ignorés)
@@ -223,7 +248,7 @@ function XamlCodeHandlers(const APas: string): TArray<string>;
 function XamlRenameField(const APas, AOld, ANew: string; out AEdits: TArray<TXamlTextEdit>;
   out AError: string): Boolean;
 
-/// Texte d'un .dproj où le .xaml et le .rc de chaque unité de AUnits (chemins tels
+/// Texte d'un .dproj où le .xaml de chaque unité de AUnits (chemins tels
 /// qu'écrits dans le projet : Fenetre.pas, Vues\Fenetre.pas) reçoivent la métadonnée
 /// <DependentUpon> : le gestionnaire de projets les range sous l'unité, comme un .dfm.
 /// Les éléments absents ou déjà rattachés sont laissés tels quels.
@@ -402,9 +427,25 @@ function XamlItemsOf(const AXaml: string; AStart: Integer; out AItems: TArray<st
 
 /// AXaml où la liste qui commence à AStart (XamlItemsOf vrai, sinon AXaml inchangé) a pour
 /// éléments AItems. Un élément gardé (même texte) garde son écriture et ses attributs
-/// (IsSelected, x:Name…) ; un nouveau s'écrit <ComboBoxItem Content="…" /> (ListBoxItem,
-/// ListViewItem, GridViewItem) ou <x:String>…</x:String> pour les autres listes
+/// (IsSelected, x:Name…) ; un nouveau s'écrit comme les éléments de la liste s'ils ont
+/// tous la même balise (<x:String>…</x:String>, <ComboBoxItem Content="…" />…) ; sinon
+/// (liste vide ou mélangée), <ComboBoxItem Content="…" /> (ListBoxItem, ListViewItem, GridViewItem) ou
+/// <x:String>…</x:String> pour les autres listes
 function XamlSetItems(const AXaml: string; AStart: Integer; const AItems: TArray<string>): string;
+
+type
+  /// Ressource nommée connue : {StaticResource …} / {ThemeResource …}
+  TXamlResourceKey = record
+    Key: string;
+    ResType: string;   // nom local de l'élément (Style, SolidColorBrush…)
+    Target: string;    // TargetType d'un Style, nom local
+    Source: string;    // fichier qui la déclare, ou WinUI (thèmes)
+  end;
+
+/// Ressources proposées dans {StaticResource …} : celles du fichier (AXaml), celles des
+/// dictionnaires du projet (.xaml du dossier de AXamlFile dont la racine est un
+/// ResourceDictionary), puis, si AWithTheme, celles des thèmes WinUI
+function XamlResourceKeys(const AXaml, AXamlFile: string; AWithTheme: Boolean): TArray<TXamlResourceKey>;
 
 { Textes partagés par la complétion (aperçu, IDE) et l'inspecteur }
 
@@ -451,7 +492,8 @@ implementation
 
 uses
   System.StrUtils, System.RegularExpressions, System.Generics.Collections,
-  System.Generics.Defaults, System.Character, System.Math, System.IOUtils, System.JSON;
+  System.Generics.Defaults, System.Character, System.Math, System.IOUtils,
+  WinUI.Xaml.Lint;
 
 const
   sTplHello: TXamlText = (EN: 'Hello!'; FR: 'Bonjour !'; DE: 'Hallo!'; JA: 'こんにちは!');
@@ -580,6 +622,15 @@ type
 
 {$I WinUI.Xaml.EventTable.inc}
 {$I WinUI.Xaml.TypeTable.inc}
+
+const
+  /// Types WinUI sans interface dans les en-têtes Delphi de la RTL (absents de la table
+  /// générée) : interfaces déclarées à la main dans WinUI.SdkTypes
+  XamlExtraTypes: array[0..1] of TXamlTypeInfo = (
+    (Tag: 'SplitMenuFlyoutItem'; Intf: 'ISplitMenuFlyoutItem'; IntfUnit: 'WinUI.SdkTypes';
+      Base: 'MenuFlyoutItem'; Element: True),
+    (Tag: 'SystemBackdropElement'; Intf: 'ISystemBackdropElement'; IntfUnit: 'WinUI.SdkTypes';
+      Base: 'FrameworkElement'; Element: True));
 {$I WinUI.Xaml.ResourceTable.inc}
 {$I WinUI.Xaml.WrapperTable.inc}
 
@@ -588,14 +639,30 @@ const
 
 var
   GTypes: TDictionary<string, Integer>;
+  GAllTypes: TArray<TXamlTypeInfo>;
+
+// Table générée et types complémentaires (XamlExtraTypes)
+function AllTypes: TArray<TXamlTypeInfo>;
+begin
+  if GAllTypes = nil then
+  begin
+    SetLength(GAllTypes, Length(XamlTypeTable) + Length(XamlExtraTypes));
+    for var I := 0 to High(XamlTypeTable) do
+      GAllTypes[I] := XamlTypeTable[I];
+    for var I := 0 to High(XamlExtraTypes) do
+      GAllTypes[Length(XamlTypeTable) + I] := XamlExtraTypes[I];
+  end;
+  Result := GAllTypes;
+end;
 
 function TypeIndex(const ATag: string): Integer;
 begin
   if GTypes = nil then
   begin
     GTypes := TDictionary<string, Integer>.Create;
-    for var I := Low(XamlTypeTable) to High(XamlTypeTable) do
-      GTypes.AddOrSetValue(XamlTypeTable[I].Tag, I);
+    var All := AllTypes;
+    for var I := 0 to High(All) do
+      GTypes.AddOrSetValue(All[I].Tag, I);
   end;
   if not GTypes.TryGetValue(ATag, Result) then
     Result := -1;
@@ -615,8 +682,13 @@ begin
     var I := TypeIndex(Tag);
     if I < 0 then
       Break;
-    Tag := XamlTypeTable[I].Base;
+    Tag := AllTypes[I].Base;
   end;
+end;
+
+function XamlTypeChain(const ATag: string): TArray<string>;
+begin
+  Result := TypeChain(ATag);
 end;
 
 // Enveloppe TX<Balise> de WinUI.Xaml.Controls pour ATag ?
@@ -636,8 +708,8 @@ begin
     AUnit := '';
     Exit('IInspectable');
   end;
-  Result := XamlTypeTable[I].Intf;
-  AUnit := XamlTypeTable[I].IntfUnit;
+  Result := AllTypes[I].Intf;
+  AUnit := AllTypes[I].IntfUnit;
 end;
 
 // Type du champ d'un élément nommé : l'enveloppe TX<Balise> de WinUI.Xaml.Controls
@@ -760,6 +832,8 @@ begin
     CRLF +
     'implementation' + CRLF +
     CRLF +
+    XamlResDirective + CRLF +
+    CRLF +
     'procedure ' + Cls + '.Loaded;' + CRLF +
     'begin' + CRLF +
     '  SetSize(800, 500);' + CRLF +
@@ -773,9 +847,71 @@ begin
     'end.' + CRLF;
 end;
 
-function XamlRcTemplate(const ABaseName: string): string;
+function XamlResBytes(const AName: string; const AData: TBytes): TBytes;
+
+  procedure Add(var B: TBytes; const AValues: array of Word);
+  begin
+    var N := Length(B);
+    SetLength(B, N + 2 * Length(AValues));
+    for var I := 0 to High(AValues) do
+    begin
+      B[N + 2 * I] := Lo(AValues[I]);
+      B[N + 2 * I + 1] := Hi(AValues[I]);
+    end;
+  end;
+
+  procedure AddDWord(var B: TBytes; AValue: Cardinal);
+  begin
+    Add(B, [Word(AValue), Word(AValue shr 16)]);
+  end;
+
+  procedure Align(var B: TBytes);
+  begin
+    while Length(B) mod 4 <> 0 do
+      B := B + [0];
+  end;
+
 begin
-  Result := ABaseName + ' RCDATA "' + ABaseName + '.xaml"' + CRLF;
+  // en-tête vide qui ouvre tout .res Win32 (32 octets)
+  Result := nil;
+  AddDWord(Result, 0);
+  AddDWord(Result, 32);
+  Add(Result, [$FFFF, 0, $FFFF, 0]);
+  AddDWord(Result, 0);
+  Add(Result, [0, 0]);
+  AddDWord(Result, 0);
+  AddDWord(Result, 0);
+  // en-tête de la ressource : type RCDATA (10), nom en UTF-16 terminé par zéro
+  var Head: TBytes := nil;
+  Add(Head, [$FFFF, 10]);
+  for var C in AName.ToUpperInvariant do
+    Add(Head, [Ord(C)]);
+  Add(Head, [0]);
+  Align(Head);
+  AddDWord(Head, 0);        // DataVersion
+  Add(Head, [$0030, 0]);    // MemoryFlags (MOVEABLE | PURE), LanguageId neutre
+  AddDWord(Head, 0);        // Version
+  AddDWord(Head, 0);        // Characteristics
+  AddDWord(Result, Length(AData));
+  AddDWord(Result, 8 + Length(Head));
+  Result := Result + Head + AData;
+  Align(Result);
+end;
+
+function XamlWriteRes(const AXamlFile, AOutDir: string): Boolean;
+begin
+  var Name := TPath.GetFileNameWithoutExtension(AXamlFile);
+  var Res := TPath.Combine(AOutDir, Name + XamlResExt);
+  var Bytes := XamlResBytes(Name, TFile.ReadAllBytes(AXamlFile));
+  // contenu comparé, pas les dates (un changement de branche peut rendre un .xaml plus ancien)
+  var Old: TBytes := nil;
+  if TFile.Exists(Res) then
+    Old := TFile.ReadAllBytes(Res);
+  Result := (Length(Old) <> Length(Bytes)) or not CompareMem(@Old[0], @Bytes[0], Length(Bytes));
+  if not Result then
+    Exit;
+  TDirectory.CreateDirectory(AOutDir);
+  TFile.WriteAllBytes(Res, Bytes);
 end;
 
 function XamlPageTemplate(const ABaseName, ATitle: string): string;
@@ -814,6 +950,8 @@ begin
     '  end;' + CRLF +
     CRLF +
     'implementation' + CRLF +
+    CRLF +
+    XamlResDirective + CRLF +
     CRLF +
     'procedure ' + Cls + '.NavigatedTo(const AParameter: IInspectable; AMode: Navigation_NavigationMode);' + CRLF +
     'begin' + CRLF +
@@ -885,6 +1023,17 @@ begin
   if not EndMatch.Success then
     raise EXamlCodeGen.CreateFmt(XT(sClassEndNotFound), [ACls]);
   ABodyEnd := XamlLineBegin(APas, EndMatch.Index);
+end;
+
+function XamlCodeClass(const APas, AXaml: string; out AName: string;
+  out ABodyStart, ABodyEnd: Integer): Boolean;
+begin
+  try
+    FindXamlClass(APas, PrepareXaml(AXaml), AName, ABodyStart, ABodyEnd);
+    Result := True;
+  except
+    Result := False;   // pas de classe TXamlWindow / TXamlPage, ou XAML illisible
+  end;
 end;
 
 function SyncInserts(
@@ -1138,7 +1287,7 @@ begin
     Intfs.Sorted := True;
     Intfs.Duplicates := dupIgnore;
     Intfs.Add('IInspectable');
-    for var T in XamlTypeTable do
+    for var T in AllTypes do
       Intfs.Add(T.Intf);
     for var Tag in XamlWrapperTags do
       Intfs.Add('TX' + Tag);
@@ -1176,6 +1325,7 @@ begin
     D.Col := C.Col;
     D.EndCol := C.Col + C.Len;
     D.IsError := True;
+    D.Code := 'WUI101';
     D.Message := Format(XT(sDiagDuplicate), [C.Name, C.FirstLine]);
     Result := Result + [D];
   end;
@@ -1224,23 +1374,16 @@ begin
     D.Col := Start - LineStart + 1;
     D.EndCol := D.Col + Len;
     D.IsError := False;
+    D.Code := 'WUI201';
     D.Message := Format(XT(sDiagOrphan), [N]);
     Result := Result + [D];
   end;
 end;
 
-function XamlDiagnosticsJson(const ADiagnostics: TArray<TXamlDiagnostic>): string;
+function XamlDiagnostics(const AXaml, APas, AXamlFile: string;
+  const ASources: TArray<string>): TArray<TXamlDiagnostic>;
 begin
-  var List := TJSONArray.Create;
-  try
-    for var D in ADiagnostics do
-      List.AddElement(TJSONObject.Create.AddPair('line', TJSONNumber.Create(D.Line))
-        .AddPair('col', TJSONNumber.Create(D.Col)).AddPair('endCol', TJSONNumber.Create(D.EndCol))
-        .AddPair('error', TJSONBool.Create(D.IsError)).AddPair('message', D.Message));
-    Result := List.ToJSON;
-  finally
-    List.Free;
-  end;
+  Result := XamlDiagnostics(AXaml, APas) + XamlLint(AXaml, APas, AXamlFile, ASources);
 end;
 
 function XamlFieldUsed(const APas, AName: string): Boolean;
@@ -1573,7 +1716,7 @@ end;
 function XamlElementTags: TArray<string>;
 begin
   Result := ['Window'];
-  for var T in XamlTypeTable do
+  for var T in AllTypes do
     if T.Element then
       Result := Result + [T.Tag];
   TArray.Sort<string>(Result, TStringComparer.Ordinal);
@@ -2325,14 +2468,6 @@ end;
 
 // --- Ressources : {StaticResource …} / {ThemeResource …}
 
-type
-  TXamlResourceKey = record
-    Key: string;
-    ResType: string;   // nom local de l'élément (Style, SolidColorBrush…)
-    Target: string;    // TargetType d'un Style, nom local
-    Source: string;    // fichier qui la déclare, ou WinUI (thèmes)
-  end;
-
 const
   // ressources de valeur : proposées seulement pour une propriété de leur type
   // (les autres, convertisseurs ou objets du projet, le sont partout)
@@ -2735,7 +2870,7 @@ function XamlLinkProjectItems(const ADproj: string; const AUnits: array of strin
 begin
   Result := ADproj;
   for var Pas in AUnits do
-    for var Ext in ['.xaml', '.rc'] do
+    for var Ext in ['.xaml'] do
     begin
       var Item := ChangeFileExt(Pas, Ext);
       // élément <Type Include="Item"/> ou <Type Include="Item">…</Type>, avec son retrait
@@ -2856,7 +2991,23 @@ begin
   var I := XamlTagAt(Tags, AStart);
   if not ListItems(AXaml, Tags, I, Texts, Spans) then
     Exit;
+  // un nouvel élément s'écrit comme ceux de la liste quand ils ont tous la même balise
+  // (<x:String>, <ComboBoxItem>…) ; liste vide ou mélangée : l'écriture du type de liste
   var ItemTag := NewItemTag(XamlLocalName(Tags[I].Name));
+  var Same := '';
+  for var K := 0 to High(Spans) do
+  begin
+    var Name := Tags[XamlTagAt(Tags, Spans[K].Start)].Name;
+    if K = 0 then
+      Same := Name
+    else if Name <> Same then
+    begin
+      Same := '';
+      Break;
+    end;
+  end;
+  if Same <> '' then
+    ItemTag := Same;
   // écriture des éléments existants, par texte (chacune reprise une fois)
   var Kept := TDictionary<string, string>.Create;
   try
@@ -2870,8 +3021,8 @@ begin
       var Snippet: string;
       if Kept.TryGetValue(S, Snippet) then
         Kept.Remove(S)
-      else if ItemTag = 'x:String' then
-        Snippet := '<x:String>' + XamlEncodeValue(S) + '</x:String>'
+      else if ItemTag.EndsWith(':String') then
+        Snippet := '<' + ItemTag + '>' + XamlEncodeValue(S) + '</' + ItemTag + '>'
       else
         Snippet := '<' + ItemTag + ' Content="' + XamlEncodeValue(S) + '" />';
       var R := XamlInsertChild(Result, AStart, -1, Snippet, NewStart);

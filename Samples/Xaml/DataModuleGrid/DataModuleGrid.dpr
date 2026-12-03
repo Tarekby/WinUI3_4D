@@ -4,8 +4,6 @@
 // dont la grille (<wui:DataGrid BindSource="dmOrders.bsOrders">) est reliée par
 // LiveBindings : la grille crée le lien TLinkGridToDataSource (WinUI.Ext.DataGridBind).
 
-{$R 'MainWindow.res' 'MainWindow.rc'}
-
 uses
   WinUI.Xaml.Runtime,
   WinUI.Ext.XamlDataGrid,

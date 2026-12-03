@@ -80,7 +80,7 @@
         <DCC_ExeOutput>.\$(Platform)\$(Config)</DCC_ExeOutput>
         <DCC_UnitSearchPath>..\..\..\Source\Core;..\..\..\Source\Designer;..\..\..\Source\Xaml;$(DCC_UnitSearchPath)</DCC_UnitSearchPath>
         <DCC_IncludePath>..\..\..\Source\Xaml;$(DCC_IncludePath)</DCC_IncludePath>
-        <DCC_ResourcePath>..\..\..\Source\Core;..\..\..\Source\Designer;$(DCC_ResourcePath)</DCC_ResourcePath>
+        <DCC_ResourcePath>$(DCC_DcuOutput);..\..\..\Source\Core;..\..\..\Source\Designer;$(DCC_ResourcePath)</DCC_ResourcePath>
         <VerInfo_Locale>1036</VerInfo_Locale>
         <VerInfo_Keys>CompanyName=;FileDescription=;FileVersion=1.0.0.0;InternalName=;LegalCopyright=;LegalTrademarks=;OriginalFilename=;ProductName=;ProductVersion=1.0.0.0;Comments=;CFBundleName=</VerInfo_Keys>
         <DCC_Namespace>System;Xml;Data;Datasnap;Web;Soap;$(DCC_Namespace)</DCC_Namespace>
@@ -160,10 +160,6 @@
         <DelphiCompile Include="$(MainSource)">
             <MainSource>MainSource</MainSource>
         </DelphiCompile>
-        <RcCompile Include="ProfilWindow.rc">
-            <DependentUpon>ProfilWindow.pas</DependentUpon>
-            <Form>ProfilWindow.res</Form>
-        </RcCompile>
         <DCCReference Include="ProfilWindow.pas"/>
         <None Include="ProfilWindow.xaml">
             <DependentUpon>ProfilWindow.pas</DependentUpon>

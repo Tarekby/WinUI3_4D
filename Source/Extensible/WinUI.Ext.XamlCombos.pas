@@ -75,20 +75,8 @@ type
 implementation
 
 uses
+  Winapi.Microsoft.CommonTypes,   // expansion inline de TFrameworkElement.TagProperty (sinon H2443)
   Winapi.Microsoft.UI.Xaml.ControlsRT, WinUI.Interop, WinUI.Ext.ComboTags;
-
-type
-  // Tag de la Grid racine changé (DependencyPropertyChangedCallback). L'objet Delphi est
-  // capturé, pas l'élément : le rappel est retiré par Detach, avant sa destruction
-  TWUITagChangedHandler = class(TWUIProcHandler, DependencyPropertyChangedCallback)
-  public
-    procedure Invoke(sender: IDependencyObject; dp: IDependencyProperty); safecall;
-  end;
-
-procedure TWUITagChangedHandler.Invoke(sender: IDependencyObject; dp: IDependencyProperty);
-begin
-  Fire;
-end;
 
 { TXamlMultiComboBox }
 
@@ -200,7 +188,7 @@ begin
   begin
     FTagElement := AElement as IDependencyObject;
     FTagToken := FTagElement.RegisterPropertyChangedCallback(TFrameworkElement.TagProperty,
-      TWUITagChangedHandler.Create(TagChanged));
+      TWUIDelegate.New<DependencyPropertyChangedCallback>(TagChanged));
     TagChanged;   // valeur déjà posée par la liaison
   end;
 end;
@@ -285,7 +273,6 @@ procedure TXamlMultiComboBox.SetSearchThreshold(const Value: Integer);
 begin
   FCore.SearchThreshold := Value;
 end;
-
 
 // wui:ComboBox.ClearButton="True" sur un ComboBox natif
 procedure ApplyClearButton(const AElement: IFrameworkElement; const AKit: TXamlKitElement);

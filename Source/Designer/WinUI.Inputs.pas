@@ -370,6 +370,7 @@ type
 implementation
 
 uses
+  WinUI.Controls.Base,   // expansion inline de TWUIControl.IsLive (sinon H2443)
   System.Math,
   System.StrUtils,
   System.DateUtils,
@@ -436,27 +437,6 @@ begin
 end;
 
 type
-  TDateChangedHandler = class(TWUIProcHandler,
-    TypedEventHandler_2__IDatePicker__IDatePickerSelectedValueChangedEventArgs)
-  public
-    procedure Invoke(sender: IDatePicker; args: IDatePickerSelectedValueChangedEventArgs); safecall;
-  end;
-
-  TTimeChangedHandler = class(TWUIProcHandler,
-    TypedEventHandler_2__ITimePicker__ITimePickerSelectedValueChangedEventArgs)
-  public
-    procedure Invoke(sender: ITimePicker; args: ITimePickerSelectedValueChangedEventArgs); safecall;
-  end;
-
-  TPropertyChangedHandler = class(TWUIProcHandler, DependencyPropertyChangedCallback)
-  public
-    procedure Invoke(sender: IDependencyObject; dp: IDependencyProperty); safecall;
-  end;
-
-  TSplitClickHandler = class(TWUIProcHandler, TypedEventHandler_2__ISplitButton__ISplitButtonClickEventArgs)
-  public
-    procedure Invoke(sender: ISplitButton; args: ISplitButtonClickEventArgs); safecall;
-  end;
 
   // Fire(True) : saisie de l'utilisateur ; Fire(False) : suggestion choisie
   TSuggestTextHandler = class(TWUIProcHandler<Boolean>,
@@ -476,26 +456,6 @@ type
   public
     procedure Invoke(sender: IAutoSuggestBox; args: IAutoSuggestBoxSuggestionChosenEventArgs); safecall;
   end;
-
-procedure TDateChangedHandler.Invoke(sender: IDatePicker; args: IDatePickerSelectedValueChangedEventArgs);
-begin
-  Fire;
-end;
-
-procedure TTimeChangedHandler.Invoke(sender: ITimePicker; args: ITimePickerSelectedValueChangedEventArgs);
-begin
-  Fire;
-end;
-
-procedure TPropertyChangedHandler.Invoke(sender: IDependencyObject; dp: IDependencyProperty);
-begin
-  Fire;
-end;
-
-procedure TSplitClickHandler.Invoke(sender: ISplitButton; args: ISplitButtonClickEventArgs);
-begin
-  Fire;
-end;
 
 // Seuls les changements de l'utilisateur comptent (pas ceux faits par code)
 procedure TSuggestTextHandler.Invoke(sender: IAutoSuggestBox; args: IAutoSuggestBoxTextChangedEventArgs);
@@ -577,7 +537,7 @@ procedure TWUIDateSpinner.PeerCreated;
 begin
   ApplyYearRange;
   ApplyDate;
-  (Peer as IDatePicker).add_SelectedDateChanged(TDateChangedHandler.Create(
+  (Peer as IDatePicker).add_SelectedDateChanged(TWUIDelegate.New<TypedEventHandler_2__IDatePicker__IDatePickerSelectedValueChangedEventArgs>(
     procedure
     begin
       var D := GetDate;
@@ -754,7 +714,7 @@ end;
 procedure TWUITimePicker.PeerCreated;
 begin
   ApplyTime;
-  (Peer as ITimePicker).add_SelectedTimeChanged(TTimeChangedHandler.Create(
+  (Peer as ITimePicker).add_SelectedTimeChanged(TWUIDelegate.New<TypedEventHandler_2__ITimePicker__ITimePickerSelectedValueChangedEventArgs>(
     procedure
     var
       R: IReference_1__TimeSpan;
@@ -1009,7 +969,6 @@ begin
     Invalidate;
 end;
 
-
 procedure PaintButtonFace(Ctl: TWUIControl; C: Vcl.Graphics.TCanvas; R: TRect;
   const ACaption, AGlyph: string; Accent: Boolean; TextRight: Integer); forward;
 
@@ -1109,7 +1068,6 @@ begin
     FDropDownMenu := nil;
 end;
 
-
 procedure TWUICustomMenuButton.PaintButton(C: Vcl.Graphics.TCanvas; R: TRect; Split: Boolean);
 var
   ArrowW: Integer;
@@ -1147,7 +1105,7 @@ end;
 procedure TWUISplitButton.PeerCreated;
 begin
   inherited;
-  (Peer as ISplitButton).add_Click(TSplitClickHandler.Create(
+  (Peer as ISplitButton).add_Click(TWUIDelegate.New<TypedEventHandler_2__ISplitButton__ISplitButtonClickEventArgs>(
     procedure
     begin
       Click;
@@ -1160,19 +1118,6 @@ begin
 end;
 
 { TWUIToggleSplitButton }
-
-type
-  TToggleSplitCheckedHandler = class(TWUIProcHandler,
-    TypedEventHandler_2__IToggleSplitButton__IToggleSplitButtonIsCheckedChangedEventArgs)
-  public
-    procedure Invoke(sender: IToggleSplitButton; args: IToggleSplitButtonIsCheckedChangedEventArgs); safecall;
-  end;
-
-procedure TToggleSplitCheckedHandler.Invoke(sender: IToggleSplitButton;
-  args: IToggleSplitButtonIsCheckedChangedEventArgs);
-begin
-  Fire;
-end;
 
 function TWUIToggleSplitButton.XamlTag: string;
 begin
@@ -1189,12 +1134,12 @@ end;
 procedure TWUIToggleSplitButton.PeerCreated;
 begin
   inherited;
-  (Peer as ISplitButton).add_Click(TSplitClickHandler.Create(
+  (Peer as ISplitButton).add_Click(TWUIDelegate.New<TypedEventHandler_2__ISplitButton__ISplitButtonClickEventArgs>(
     procedure
     begin
       Click;
     end, Alive));
-  (Peer as IToggleSplitButton).add_IsCheckedChanged(TToggleSplitCheckedHandler.Create(
+  (Peer as IToggleSplitButton).add_IsCheckedChanged(TWUIDelegate.New<TypedEventHandler_2__IToggleSplitButton__IToggleSplitButtonIsCheckedChangedEventArgs>(
     procedure
     begin
       var V := GetIsChecked;
@@ -1283,7 +1228,6 @@ begin
     Attr(SB, 'Interval', IntToStr(FInterval));
 end;
 
-
 procedure TWUIRepeatButton.PeerCreated;
 begin
   (Peer as Primitives_IButtonBase).add_Click(TWUIRoutedHandler.Create(
@@ -1292,7 +1236,6 @@ begin
       Click;
     end, Alive));
 end;
-
 
 procedure TWUIRepeatButton.SetDelay(const Value: Integer);
 begin
@@ -1353,7 +1296,7 @@ begin
   // natif ValueChanged ne part pas quand la note est modifiée par UI Automation
   // (Narrateur, outils d'accessibilité).
   (Peer as IDependencyObject).RegisterPropertyChangedCallback(TRatingControl.ValueProperty,
-    TPropertyChangedHandler.Create(
+    TWUIDelegate.New<DependencyPropertyChangedCallback>(
       procedure
       var
         V: Double;

@@ -23,6 +23,8 @@ type
 
 implementation
 
+{$R *.xaml.res}
+
 // Opened once the click is over: when the click comes from a NavigationView item,
 // the item takes the focus after the event and the main window would come back
 // in front of a window activated during the event.

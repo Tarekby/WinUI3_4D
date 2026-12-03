@@ -352,6 +352,11 @@ type
     FOnPaneOpened: TNotifyEvent;
     FOnPaneClosed: TNotifyEvent;
     FArranging: Boolean;
+    FPaneAnnounced: Boolean;     // dernier état annoncé par OnPaneOpened / OnPaneClosed
+    FPaneCheckDue: UInt64;       // vérification de l'annonce (GetTickCount64), 0 : aucune
+    procedure PaneStateChanged;
+    procedure AnnouncePane(AOpen: Boolean);
+    procedure CheckPaneAnnounced;
     function GetIsPaneOpen: Boolean;
     procedure SetIsPaneOpen(const Value: Boolean);
     procedure SetDisplayMode(const Value: TWUISplitViewDisplayMode);
@@ -373,6 +378,7 @@ type
     procedure DesignPaint(C: Vcl.Graphics.TCanvas; R: TRect); override;
   public
     constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
     procedure AttachPeer(const Scope: IFrameworkElement; const Self_: IInspectable = nil); override;
     function ArrangeChildren(const AClient: TSizeF; APPI: Integer): Boolean; override;
     function FindPart(AKind: TWUISplitViewPartKind): TWUISplitViewPart;
@@ -626,6 +632,7 @@ procedure KeepScrollViewAlive(const APeer: IInspectable);
 implementation
 
 uses
+  WinUI.Controls.Base,   // expansion inline de TWUIControl.IsLive (sinon H2443)
   System.Generics.Collections,
   System.Win.WinRT,
   Winapi.Microsoft.UI.Xaml,
@@ -634,16 +641,6 @@ uses
   WinUI.MenuEntries,
   WinUI.Interop;
 
-type
-  TSplitViewHandler = class(TWUIProcHandler, TypedEventHandler_2__ISplitView__IInspectable)
-  public
-    procedure Invoke(sender: ISplitView; args: IInspectable); safecall;
-  end;
-
-procedure TSplitViewHandler.Invoke(sender: ISplitView; args: IInspectable);
-begin
-  Fire;
-end;
 
 // Pixels de conception -> DIP
 function ToDip(V: Integer; APPI: Integer): Double;
@@ -1748,24 +1745,107 @@ begin
       TWUIControl(Controls[I]).AttachPeer(Scope);
 end;
 
+// Volets dont l'annonce (OnPaneOpened / OnPaneClosed) est à vérifier : WinUI lève
+// PaneOpened avant la fin de la transition d'ouverture ; un volet refermé pendant
+// celle-ci (double clic sur le bouton du volet, fermeture dans OnPaneOpened) ne lève
+// jamais PaneClosed. Chaque changement d'état est donc vérifié peu après, et annoncé
+// par le composant si WinUI ne l'a pas fait (une seule fois : FPaneAnnounced).
+const
+  PaneCheckMs = 800;
+
+var
+  GPaneChecks: TList<TWUISplitView>;
+  GPaneTimer: UINT_PTR;
+
+procedure PaneCheckTimerProc(Wnd: HWND; Msg: UINT; IdEvent: UINT_PTR; Time: DWORD); stdcall;
+begin
+  if GPaneChecks = nil then
+    Exit;
+  var NowMs := GetTickCount64;
+  for var SV in GPaneChecks.ToArray do
+    if SV.FPaneCheckDue <= NowMs then
+    begin
+      GPaneChecks.Remove(SV);
+      SV.FPaneCheckDue := 0;
+      SV.CheckPaneAnnounced;
+    end;
+  if (GPaneChecks.Count = 0) and (GPaneTimer <> 0) then
+  begin
+    KillTimer(0, GPaneTimer);
+    GPaneTimer := 0;
+  end;
+end;
+
 procedure TWUISplitView.PeerCreated;
 begin
-  (Peer as ISplitView).add_PaneOpened(TSplitViewHandler.Create(
+  FPaneAnnounced := (Peer as ISplitView).IsPaneOpen;
+  (Peer as ISplitView).add_PaneOpened(TWUIDelegate.New<TypedEventHandler_2__ISplitView__IInspectable>(
     procedure
     begin
-      FIsPaneOpen := True;
-      RequestLayout;
-      if Assigned(FOnPaneOpened) then
-        FOnPaneOpened(Self);
+      AnnouncePane(True);
     end, Alive));
-  (Peer as ISplitView).add_PaneClosed(TSplitViewHandler.Create(
+  (Peer as ISplitView).add_PaneClosed(TWUIDelegate.New<TypedEventHandler_2__ISplitView__IInspectable>(
     procedure
     begin
-      FIsPaneOpen := False;
-      RequestLayout;
-      if Assigned(FOnPaneClosed) then
-        FOnPaneClosed(Self);
+      AnnouncePane(False);
     end, Alive));
+  // tout changement d'IsPaneOpen (code, bouton du volet, fermeture légère) : vérifié
+  (Peer as IDependencyObject).RegisterPropertyChangedCallback(TSplitView.IsPaneOpenProperty,
+    TWUIDelegate.New<DependencyPropertyChangedCallback>(
+      procedure
+      begin
+        PaneStateChanged;
+      end, Alive));
+end;
+
+destructor TWUISplitView.Destroy;
+begin
+  if GPaneChecks <> nil then
+    GPaneChecks.Remove(Self);
+  inherited;
+end;
+
+// IsPaneOpen a changé : l'annonce correspondante est vérifiée dans PaneCheckMs
+procedure TWUISplitView.PaneStateChanged;
+begin
+  if GPaneChecks = nil then
+    GPaneChecks := TList<TWUISplitView>.Create;
+  FPaneCheckDue := GetTickCount64 + PaneCheckMs;
+  if not GPaneChecks.Contains(Self) then
+    GPaneChecks.Add(Self);
+  if GPaneTimer = 0 then
+    GPaneTimer := SetTimer(0, 0, 100, @PaneCheckTimerProc);
+end;
+
+// État AOpen atteint : OnPaneOpened ou OnPaneClosed, une seule fois par changement
+procedure TWUISplitView.AnnouncePane(AOpen: Boolean);
+begin
+  FIsPaneOpen := AOpen;
+  if FPaneAnnounced = AOpen then
+    Exit;
+  FPaneAnnounced := AOpen;
+  RequestLayout;
+  try
+    if AOpen and Assigned(FOnPaneOpened) then
+      FOnPaneOpened(Self)
+    else if not AOpen and Assigned(FOnPaneClosed) then
+      FOnPaneClosed(Self);
+  except
+    on E: Exception do
+      WUIShowException(E);
+  end;
+end;
+
+// Vérification : l'état du volet n'a pas été annoncé par WinUI : il l'est ici
+procedure TWUISplitView.CheckPaneAnnounced;
+begin
+  if not IsLive then
+    Exit;
+  try
+    AnnouncePane((Peer as ISplitView).IsPaneOpen);
+  except
+    // volet en cours de destruction : sans objet
+  end;
 end;
 
 procedure TWUISplitView.SavePeerState;
@@ -2056,17 +2136,6 @@ end;
 
 { TWUITwoPaneView }
 
-type
-  TTwoPaneModeHandler = class(TWUIProcHandler, TypedEventHandler_2__ITwoPaneView__IInspectable)
-  public
-    procedure Invoke(sender: ITwoPaneView; args: IInspectable); safecall;
-  end;
-
-procedure TTwoPaneModeHandler.Invoke(sender: ITwoPaneView; args: IInspectable);
-begin
-  Fire;
-end;
-
 const
   DefaultMinModeLength = 641;   // MinWideModeWidth / MinTallModeHeight natifs
   TwoPanePriorities: array[TWUITwoPaneViewPriority] of string = ('Pane1', 'Pane2');
@@ -2173,7 +2242,7 @@ end;
 
 procedure TWUITwoPaneView.PeerCreated;
 begin
-  (Peer as ITwoPaneView).add_ModeChanged(TTwoPaneModeHandler.Create(
+  (Peer as ITwoPaneView).add_ModeChanged(TWUIDelegate.New<TypedEventHandler_2__ITwoPaneView__IInspectable>(
     procedure
     begin
       RequestLayout;
@@ -2803,17 +2872,6 @@ end;
 
 { TWUIScrollView }
 
-type
-  TScrollViewHandler = class(TWUIProcHandler, TypedEventHandler_2__IScrollView__IInspectable)
-  public
-    procedure Invoke(sender: IScrollView; args: IInspectable); safecall;
-  end;
-
-procedure TScrollViewHandler.Invoke(sender: IScrollView; args: IInspectable);
-begin
-  Fire;
-end;
-
 const
   ScrollOrientations: array[TWUIScrollingContentOrientation] of string = ('Vertical', 'Horizontal', 'None', 'Both');
   ScrollBarVis: array[TWUIScrollingScrollBarVisibility] of string = ('Auto', 'Visible', 'Hidden');
@@ -3028,13 +3086,13 @@ begin
     FPeerAlive.Kill;
   FPeerAlive := WUINewAlive;
   SV := Peer as IScrollView;
-  FViewChangedToken := SV.add_ViewChanged(TScrollViewHandler.Create(
+  FViewChangedToken := SV.add_ViewChanged(TWUIDelegate.New<TypedEventHandler_2__IScrollView__IInspectable>(
     procedure
     begin
       if Assigned(FOnViewChanged) then
         FOnViewChanged(Self);
     end, FPeerAlive));
-  FExtentChangedToken := SV.add_ExtentChanged(TScrollViewHandler.Create(
+  FExtentChangedToken := SV.add_ExtentChanged(TWUIDelegate.New<TypedEventHandler_2__IScrollView__IInspectable>(
     procedure
     begin
       if Assigned(FOnExtentChanged) then
@@ -3246,12 +3304,6 @@ type
     procedure Update(Item: TCollectionItem); override;
   end;
 
-  TDetailLabelHandler = class(TWUIProcHandler<IAnnotatedScrollBarDetailLabelRequestedEventArgs>,
-    TypedEventHandler_2__IAnnotatedScrollBar__IAnnotatedScrollBarDetailLabelRequestedEventArgs)
-  public
-    procedure Invoke(sender: IAnnotatedScrollBar; args: IAnnotatedScrollBarDetailLabelRequestedEventArgs); safecall;
-  end;
-
 // Texte des repères : le modèle natif lie « {Binding Content} » sur l'objet
 // repère, liaison qui échoue sans erreur hors application empaquetée (texte vide).
 // Le modèle du kit lie l'objet entier et ce convertisseur en extrait le Content.
@@ -3303,12 +3355,6 @@ begin
   inherited;
   if Owner is TWUIAnnotatedScrollBar then
     TWUIAnnotatedScrollBar(Owner).LabelsChanged;
-end;
-
-procedure TDetailLabelHandler.Invoke(sender: IAnnotatedScrollBar;
-  args: IAnnotatedScrollBarDetailLabelRequestedEventArgs);
-begin
-  Fire(args);
 end;
 
 constructor TWUIAnnotatedScrollBar.Create(AOwner: TComponent);
@@ -3396,7 +3442,7 @@ begin
   // arrivés après la libération du contrôle (fenêtre encore ouverte)
   var A := Alive;
   ApplyLabels;
-  (Peer as IAnnotatedScrollBar).add_DetailLabelRequested(TDetailLabelHandler.Create(
+  (Peer as IAnnotatedScrollBar).add_DetailLabelRequested(TWUIDelegate.New<TypedEventHandler_2__IAnnotatedScrollBar__IAnnotatedScrollBarDetailLabelRequestedEventArgs, IAnnotatedScrollBarDetailLabelRequestedEventArgs>(
     procedure(Args: IAnnotatedScrollBarDetailLabelRequestedEventArgs)
     var
       S: string;
@@ -3514,6 +3560,9 @@ end;
 initialization
 
 finalization
+  if GPaneTimer <> 0 then
+    KillTimer(0, GPaneTimer);
+  GPaneChecks.Free;
   // Pas de Release en fin de processus : WinUI est déjà arrêté (cf. WUIAbandonIslands)
   if GDetachedTimer <> 0 then
   begin

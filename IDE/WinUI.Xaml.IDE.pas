@@ -82,6 +82,19 @@ procedure ShowXamlDesign(const APas: string);
 /// Onglet « Code » de l'unité APas
 procedure ShowXamlCode(const APas: string);
 
+/// Fichier ouvert dans l'IDE (ofnFileOpened) : une unité code-behind XAML ouverte
+/// simplement (double-clic dans le gestionnaire de projets, Fichier > Ouvrir) s'affiche
+/// sur l'onglet Conception, comme une fiche VCL
+procedure XamlFileOpened(const AFile: string);
+
+/// Le code est demandé (F12 depuis le .xaml, synchronisation…) : l'unité qui s'ouvre
+/// dans la foulée reste sur l'onglet Code
+procedure XamlCodeRequested;
+
+/// Chargement d'un projet commencé (True) ou fini (False) : les unités rouvertes avec
+/// le bureau gardent la vue enregistrée
+procedure XamlProjectLoading(ALoading: Boolean);
+
 /// Ligne dans la vue Messages (onglet WinUI for Delphi), sans la montrer : diagnostic
 procedure XamlLog(const AText: string);
 
@@ -169,13 +182,13 @@ type
     property Host: THostPanel read FHost;
   end;
 
-  /// Onglet Conception : aperçu et éditeur XAML (Monaco), dessous ou à côté
+  /// Onglet Conception : aperçu et volet XAML (WinUI.Xaml.IDE.Editor), dessous ou à côté
   TXamlDesignFrame = class(TXamlPreviewFrame)
   private
     FCode: TXamlCodePane;
     FSplitter: TSplitter;
     FMode: Integer;        // 0 aperçu seul, 1 partagé, 2 XAML seul
-    FSide: Boolean;        // éditeur à côté (sinon dessous)
+    FSide: Boolean;        // volet XAML à côté (sinon dessous)
   protected
     class function HostKind: THostKind; override;
   public
@@ -647,7 +660,8 @@ end;
 
 procedure TPreviewManager.Arrange;
 begin
-  // onglet Conception affiché ou non : inspecteur et palette XAML à la place de ceux de Delphi
+  // onglet Conception affiché ou non : inspecteur, palette et structure XAML à la place
+  // de ceux de Delphi
   UpdateSwap;
   // lancement en cours : la fenêtre de l'aperçu est l'enfant de l'hôte de lancement
   // qui contient la fenêtre de communication
@@ -685,7 +699,7 @@ begin
   end;
   if GetParent(FPreviewWnd) <> Target then
     Place(FPreviewWnd, Target);
-  // disposition selon l'hôte : Conception (aperçu et XAML) ou fenêtre Aperçu XAML (aperçu seul)
+  // disposition selon l'hôte : Conception (aperçu et volet XAML) ou fenêtre Aperçu XAML
   var Layout := 'preview';
   if (FDesign <> nil) and Usable(FDesign) and (Target = FDesign.Handle) then
     Layout := 'design';
@@ -694,7 +708,6 @@ begin
     FLayout := Layout;
     Send(COPYDATA_LAYOUT, Layout);
   end;
-
   // inspecteur et palette à part
   ArrangeDetached(FInspectorWnd, FInspectorAsked, Inspector, COPYDATA_INSPECTOR);
   ArrangeDetached(FPaletteWnd, FPaletteAsked, KindHost(hkPalette), COPYDATA_PALETTE);
@@ -782,6 +795,10 @@ end;
 
 procedure TPreviewManager.ShowDesign(AHost: THostPanel);
 begin
+  // autre onglet Conception : la disposition lui est renvoyée (l'aperçu répond par la vue
+  // choisie, que son cadre applique)
+  if FDesign <> AHost then
+    FLayout := '';
   FDesign := AHost;
   Arrange;
 end;
@@ -853,7 +870,7 @@ begin
               TXamlDesignFrame(FDesign.Owner).ApplyView(StrToIntDef(Parts[0], 1), Parts[1] = '1');
           end;
         HOST_ERROR:
-          // « ligne;colonne#0message » (ou « 0 ») : erreur soulignée dans l'éditeur XAML
+          // « ligne;colonne#0message » (ou « 0 ») : erreur de chargement, montrée dans le volet XAML
           if GActiveCodePane <> nil then
           begin
             var P := Pos(#0, Data);
@@ -1199,7 +1216,7 @@ begin
     Exit;
   end;
   // le XAML de cette unité, s'il n'est pas déjà celui de l'aperçu ; ouvert dans l'IDE
-  // (sans onglet au premier plan) pour que l'éditeur de l'aperçu écrive dans son tampon
+  // (sans onglet au premier plan) pour que le volet XAML et la conception écrivent dans son tampon
   var F := ChangeFileExt(ContextFile(AContext), '.xaml');
   if (BorlandIDEServices as IOTAModuleServices).FindModule(F) = nil then
     (BorlandIDEServices as IOTAModuleServices).OpenModule(F);
@@ -1209,7 +1226,7 @@ begin
     except
       // fichier illisible : l'aperçu garde le précédent
     end;
-  // éditeur XAML de l'onglet : le tampon du .xaml
+  // volet XAML de l'onglet : le tampon du .xaml
   if AViewObject is TXamlDesignFrame then
     try
       TXamlDesignFrame(AViewObject).Code.Load(F, XamlBufferText(F));
@@ -1218,14 +1235,18 @@ begin
   GManager.ShowDesign(Host);
 end;
 
+// Menu Édition de l'IDE (Annuler, Couper, Copier, Coller…) : au volet XAML s'il a le focus
 function TXamlDesignView.EditAction(const AContext: IInterface; Action: TEditAction; AViewObject: TObject): Boolean;
 begin
-  Result := False;
+  Result := (AViewObject is TXamlDesignFrame) and TXamlDesignFrame(AViewObject).Code.EditAction(Action);
 end;
 
 function TXamlDesignView.GetEditState(const AContext: IInterface; AViewObject: TObject): TEditState;
 begin
-  Result := [];
+  if AViewObject is TXamlDesignFrame then
+    Result := TXamlDesignFrame(AViewObject).Code.EditState
+  else
+    Result := [];
 end;
 
 procedure TXamlDesignView.Hide(const AContext: IInterface; AViewObject: TObject);
@@ -1538,8 +1559,224 @@ end;
 
 function ClickCodeTab: string; forward;
 
+{ Ouverture sur l'onglet Conception }
+
+type
+  TDesignOnOpen = class
+  private
+    FTimer: TTimer;
+    FFile: string;
+    FTries: Integer;
+    FSelection: Boolean;   // double-clic / Entrée dans le gestionnaire de projets
+    procedure Tick(Sender: TObject);
+    procedure TickSelection;
+    procedure Run;
+  public
+    destructor Destroy; override;
+    procedure Start(const AFile: string);
+    procedure StartSelection(const AFile: string);
+  end;
+
+var
+  GDesignOnOpen: TDesignOnOpen;
+  GCodeRequestedAt: UInt64;   // GetTickCount64 de la dernière demande du code
+  GProjectLoadAt: UInt64;     // début du chargement d'un projet (0 : aucun)
+
+const
+  CodeRequestDelay = 3000;    // ms pendant lesquels une ouverture suit une demande du code
+  ProjectLoadMax = 60000;     // ms au plus pour un chargement de projet (bureau compris)
+  DesignOpenTries = 20;       // essais (toutes les 150 ms) le temps que la vue existe
+
+procedure XamlCodeRequested;
+begin
+  GCodeRequestedAt := GetTickCount64;
+end;
+
+procedure XamlProjectLoading(ALoading: Boolean);
+begin
+  if ALoading then
+    GProjectLoadAt := GetTickCount64
+  else
+    GProjectLoadAt := 0;
+end;
+
+procedure XamlFileOpened(const AFile: string);
+begin
+  if not IsCodeBehindFile(AFile) then
+    Exit;
+  if (GProjectLoadAt <> 0) and (GetTickCount64 - GProjectLoadAt < ProjectLoadMax) then
+    Exit;
+  if GDesignOnOpen = nil then
+    GDesignOnOpen := TDesignOnOpen.Create;
+  GDesignOnOpen.Start(AFile);
+end;
+
+// Double-clic et Entrée dans l'arbre du gestionnaire de projets : crochets du seul
+// thread de l'IDE (l'arbre n'expose pas d'événement par l'API)
+var
+  GMouseHook: HHOOK;
+  GKeyHook: HHOOK;
+
+function IsProjectTree(AWnd: HWND): Boolean;
+begin
+  var Control := FindControl(AWnd);
+  if (Control = nil) or not Control.ClassName.Contains('Tree') then
+    Exit(False);
+  var Form := GetParentForm(Control, False);
+  Result := (Form <> nil) and (Form.ClassName.Contains('ProjectManager') or string(Form.Name).Contains('ProjectManager'));
+end;
+
+// Élément choisi (avant que l'IDE ne traite le double-clic) : une unité XAML pas encore
+// ouverte s'ouvrira sur l'onglet Conception ; déjà ouverte, elle garde son onglet
+procedure ProjectItemChosen;
+begin
+  var Ident := '';
+  var Manager: IOTAProjectManager;
+  if Supports(BorlandIDEServices, IOTAProjectManager, Manager) then
+    Manager.GetCurrentSelection(Ident);
+  if not IsCodeBehindFile(Ident) then
+    Exit;
+  // déjà ouverte dans un onglet (chargée sans vue, par une synchronisation, elle ne l'est pas)
+  var Editor := XamlFindSourceEditor(Ident);
+  if (Editor <> nil) and (Editor.EditViewCount > 0) then
+    Exit;
+  if GDesignOnOpen = nil then
+    GDesignOnOpen := TDesignOnOpen.Create;
+  GDesignOnOpen.StartSelection(Ident);
+end;
+
+function MouseHookProc(Code: Integer; WParam: WPARAM; LParam: LPARAM): LRESULT; stdcall;
+begin
+  try
+    if (Code = HC_ACTION) and (WParam = WM_LBUTTONDBLCLK) and IsProjectTree(PMouseHookStruct(LParam).hwnd) then
+      ProjectItemChosen;
+  except
+    // ne jamais gêner la souris de l'IDE
+  end;
+  Result := CallNextHookEx(GMouseHook, Code, WParam, LParam);
+end;
+
+function KeyHookProc(Code: Integer; WParam: WPARAM; LParam: LPARAM): LRESULT; stdcall;
+begin
+  try
+    // Entrée appuyée (ni relâchée, ni répétée) dans l'arbre
+    if (Code = HC_ACTION) and (WParam = VK_RETURN) and (LParam and $C0000000 = 0) and
+      IsProjectTree(GetFocus) then
+      ProjectItemChosen;
+  except
+  end;
+  Result := CallNextHookEx(GKeyHook, Code, WParam, LParam);
+end;
+
+procedure InstallProjectHooks;
+begin
+  GMouseHook := SetWindowsHookEx(WH_MOUSE, @MouseHookProc, 0, GetCurrentThreadId);
+  GKeyHook := SetWindowsHookEx(WH_KEYBOARD, @KeyHookProc, 0, GetCurrentThreadId);
+end;
+
+procedure RemoveProjectHooks;
+begin
+  if GMouseHook <> 0 then
+    UnhookWindowsHookEx(GMouseHook);
+  if GKeyHook <> 0 then
+    UnhookWindowsHookEx(GKeyHook);
+  GMouseHook := 0;
+  GKeyHook := 0;
+end;
+
+destructor TDesignOnOpen.Destroy;
+begin
+  FTimer.Free;
+  inherited;
+end;
+
+procedure TDesignOnOpen.Run;
+begin
+  if FTimer = nil then
+  begin
+    FTimer := TTimer.Create(nil);
+    FTimer.Interval := 150;
+    FTimer.OnTimer := Tick;
+  end;
+  FTries := DesignOpenTries;
+  FTimer.Enabled := False;
+  FTimer.Enabled := True;
+end;
+
+procedure TDesignOnOpen.Start(const AFile: string);
+begin
+  if FSelection and FTimer.Enabled then
+    Exit;   // le double-clic en cours décide
+  FSelection := False;
+  FFile := AFile;
+  Run;
+end;
+
+procedure TDesignOnOpen.StartSelection(const AFile: string);
+begin
+  FSelection := True;
+  FFile := AFile;
+  Run;
+end;
+
+// Double-clic (ou Entrée) dans le gestionnaire de projets sur une unité XAML fermée :
+// une fois ouverte et devant, elle passe sur l'onglet Conception (comme une fiche VCL)
+procedure TDesignOnOpen.TickSelection;
+begin
+  var Editor := XamlFindSourceEditor(FFile);
+  if (Editor = nil) or (Editor.EditViewCount = 0) then
+    Exit;   // pas encore ouverte : essai suivant
+  var Top := (BorlandIDEServices as IOTAEditorServices).TopBuffer;
+  if (Top = nil) or not SameText(Top.FileName, FFile) then
+    Exit;   // pas encore devant (ou double-clic sans ouverture : abandon au bout des essais)
+  FTimer.Enabled := False;
+  Editor.SwitchToView(sDesignViewId);
+end;
+
+// La vue de l'unité existe : onglet Conception si l'ouverture était simple. Pas pour une
+// navigation (erreur, débogueur, recherche : curseur plus loin que la ligne 1), une unité
+// ouverte en arrière-plan ou juste après une demande du code.
+procedure TDesignOnOpen.Tick(Sender: TObject);
+begin
+  try
+    Dec(FTries);
+    if FTries <= 0 then
+      FTimer.Enabled := False;
+    if FSelection then
+    begin
+      TickSelection;
+      Exit;
+    end;
+    if GetTickCount64 - GCodeRequestedAt < CodeRequestDelay then
+    begin
+      FTimer.Enabled := False;
+      Exit;
+    end;
+    var Debugger: IOTADebuggerServices;
+    if Supports(BorlandIDEServices, IOTADebuggerServices, Debugger) and (Debugger.ProcessCount > 0) then
+    begin
+      FTimer.Enabled := False;
+      Exit;
+    end;
+    var Editor := XamlFindSourceEditor(FFile);
+    if (Editor = nil) or (Editor.EditViewCount = 0) then
+      Exit;   // pas encore là : essai suivant
+    FTimer.Enabled := False;
+    var Top := (BorlandIDEServices as IOTAEditorServices).TopBuffer;
+    if (Top = nil) or not SameText(Top.FileName, FFile) then
+      Exit;
+    if Editor.EditViews[0].CursorPos.Line > 1 then
+      Exit;
+    Editor.SwitchToView(sDesignViewId);
+  except
+    // ne jamais gêner l'ouverture
+    FTimer.Enabled := False;
+  end;
+end;
+
 procedure ShowXamlCode(const APas: string);
 begin
+  XamlCodeRequested;
   var Editor := ShownSourceEditor(APas);
   if Editor = nil then
     Exit;
@@ -1561,10 +1798,32 @@ begin
     ClickCodeTab;
 end;
 
+// Copie horodatée des messages dans %TEMP%\WinUIForDelphi\ide.log, à joindre à un
+// signalement de bogue. Au-delà de 1 Mo, le journal devient ide.old.log.
+procedure XamlLogToFile(const AText: string);
+const
+  MaxSize = 1024 * 1024;
+begin
+  try
+    var Dir := TPath.Combine(TPath.GetTempPath, 'WinUIForDelphi');
+    ForceDirectories(Dir);
+    var LogFile := TPath.Combine(Dir, 'ide.log');
+    if TFile.Exists(LogFile) and (TFile.GetSize(LogFile) > MaxSize) then
+      TFile.Copy(LogFile, TPath.Combine(Dir, 'ide.old.log'), True);
+    if TFile.Exists(LogFile) and (TFile.GetSize(LogFile) > MaxSize) then
+      TFile.Delete(LogFile);
+    TFile.AppendAllText(LogFile, FormatDateTime('yyyy-mm-dd hh:nn:ss', Now) + '  ' + AText + sLineBreak,
+      TEncoding.UTF8);
+  except
+    // journal facultatif : jamais d'erreur dans l'IDE à cause de lui
+  end;
+end;
+
 procedure XamlLog(const AText: string);
 var
   Services: IOTAMessageServices;
 begin
+  XamlLogToFile(AText);
   if not Supports(BorlandIDEServices, IOTAMessageServices, Services) then
     Exit;
   var Group := Services.GetGroup('WinUI for Delphi');
@@ -1746,6 +2005,7 @@ begin
     GWatcherIndex := EditorServices.AddNotifier(GWatcher);
   AddViewMenuItems;
   AddXamlToXmlHighlighter;
+  InstallProjectHooks;
 end;
 
 procedure Unregister;
@@ -1754,6 +2014,9 @@ var
   EditorServices: IOTAEditorServices;
   ViewServices: IOTAEditorViewServices;
 begin
+  RemoveProjectHooks;
+  if GDesignOnOpen <> nil then
+    FreeAndNil(GDesignOnOpen);
   // la minuterie ne doit plus partir (le notificateur peut survivre un instant à son retrait)
   if GWatcher <> nil then
     GWatcher.FTimer.Enabled := False;
@@ -1795,6 +2058,7 @@ initialization
 finalization
   Unregister;
   FreeAndNil(GManager);
+  FreeAndNil(GDesignOnOpen);
   FreeAndNil(GDebugSave);
   FreeAndNil(GDebugSaver);
   FreeAndNil(GFreeWatch);

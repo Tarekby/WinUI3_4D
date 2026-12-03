@@ -18,7 +18,7 @@ unit WinUI.Xaml.VclHost;
 //     (WUIHost1.CurrentPage as TCustomersPage).Refresh;  WUIHost1.GoBack;
 //
 // Le XAML de la page est une ressource RCDATA, comme dans une application XAML
-// ({$R 'CustomersPage.res' 'CustomersPage.rc'}).
+// ({$R *.xaml.res} dans l'unité de la page, ressource générée avant la compilation).
 
 interface
 

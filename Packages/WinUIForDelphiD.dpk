@@ -5,6 +5,7 @@
 package WinUIForDelphiD;
 
 {$R '..\IDE\WinUIForDelphiPlatforms.res'}   // plateformes pour la palette (Win32, Win64)
+{$R '..\IDE\WinUIForDelphiVersion.res'}     // informations de version (WinUI.Version)
 
 {$R '..\IDE\WinUIForDelphiIcons.dcr'}
 {$ALIGN 8}
@@ -28,7 +29,7 @@ package WinUIForDelphiD;
 {$WRITEABLECONST OFF}
 {$MINENUMSIZE 1}
 {$IMAGEBASE $400000}
-{$DESCRIPTION 'WinUI for Delphi 0.9 - designer, XAML editor and preview'}
+{$DESCRIPTION 'WinUI for Delphi 1.0 - designer, wizards and XAML preview'}
 {$DESIGNONLY}
 {$IMPLICITBUILD OFF}
 
@@ -48,16 +49,13 @@ contains
   WinUI.Xaml.IDE.Code in '..\IDE\WinUI.Xaml.IDE.Code.pas',
   WinUI.Xaml.IDE.Insight in '..\IDE\WinUI.Xaml.IDE.Insight.pas',
   WinUI.Xaml.IDE.Keys in '..\IDE\WinUI.Xaml.IDE.Keys.pas',
-  WinUI.Xaml.IDE.Design in '..\IDE\WinUI.Xaml.IDE.Design.pas',
   WinUI.Xaml.IDE.Editor in '..\IDE\WinUI.Xaml.IDE.Editor.pas',
+  WinUI.Xaml.IDE.Design in '..\IDE\WinUI.Xaml.IDE.Design.pas',
   WinUI.Xaml.IDE.Buffer in '..\IDE\WinUI.Xaml.IDE.Buffer.pas',
   WinUI.Xaml.IDE.Outline in '..\IDE\WinUI.Xaml.IDE.Outline.pas',
   WinUI.Xaml.Ipc in '..\Source\Xaml\WinUI.Xaml.Ipc.pas',
-  WinUI.Xaml.Loader in '..\Source\Xaml\WinUI.Xaml.Loader.pas',
   WinUI.Xaml.CodeGen in '..\Source\Xaml\WinUI.Xaml.CodeGen.pas',
-  WinUI.Ext.ComboTags in '..\Source\Extensible\WinUI.Ext.ComboTags.pas',
-  WinUI.Ext.PickerTags in '..\Source\Extensible\WinUI.Ext.PickerTags.pas',
-  WinUI.Ext.DataGridTags in '..\Source\Extensible\WinUI.Ext.DataGridTags.pas',
+  WinUI.Xaml.Lint in '..\Source\Xaml\WinUI.Xaml.Lint.pas',
   WinUI.Ext.Reg in '..\Source\Extensible\WinUI.Ext.Reg.pas';
 
 end.
