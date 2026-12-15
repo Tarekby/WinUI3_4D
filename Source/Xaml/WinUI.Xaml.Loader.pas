@@ -132,8 +132,10 @@ type
   /// Développe une balise du kit en XAML natif (texte chargeable, sans saut de ligne de
   /// préférence). ANameAttr : 'x:Name' ou 'Name' ; AName : nom de l'élément (à poser sur
   /// la racine produite) ; ANativeAttrs : autres attributs (Width, Margin, Grid.Row…),
-  /// tels qu'écrits, à reporter sur la racine produite ; AProps : attributs déclarés
-  TXamlKitTagExpander = function(const ANameAttr, AName, ANativeAttrs: string;
+  /// tels qu'écrits, à reporter sur la racine produite ; AProps : attributs déclarés.
+  /// Référence de fonction : une fonction globale convient, une méthode anonyme aussi
+  /// (balises d'un greffon de l'aperçu, WinUI.Xaml.Plugins)
+  TXamlKitTagExpander = reference to function(const ANameAttr, AName, ANativeAttrs: string;
     const AProps: TArray<TXamlKitProp>; const AItems: TArray<string>): string;
 
 /// Déclare une balise du kit (nom local, ex. 'MultiComboBox'). AKnownProps : attributs
@@ -141,13 +143,25 @@ type
 /// AFieldType : type Delphi du champ d'un élément nommé (générateur de code)
 procedure XamlRegisterKitTag(const ALocalName: string; const AKnownProps: array of string;
   AExpander: TXamlKitTagExpander; const AFieldType: string = '');
+/// Retire une balise déclarée. À appeler dans la finalization d'un paquet ou d'une DLL
+/// qui a déclaré la balise : l'expandeur (référence de fonction) est une interface dont
+/// le code est dans ce module ; relâchée après son déchargement (fermeture de l'IDE),
+/// elle provoquerait une violation d'accès
+procedure XamlUnregisterKitTag(const ALocalName: string);
 /// Type Delphi déclaré pour une balise du kit ('' : balise inconnue)
 function XamlKitTagFieldType(const ALocalName: string): string;
+/// Balises du kit déclarées (noms locaux)
+function XamlKitTagNames: TArray<string>;
+/// Déclaration d'une balise (False si inconnue)
+function XamlKitTagInfo(const ALocalName: string; out AKnownProps: TArray<string>;
+  out AExpander: TXamlKitTagExpander; out AFieldType: string): Boolean;
 /// Unité d'exécution d'un élément du kit (AKind : nom local d'une balise, ou
 /// « Type.Propriété » d'une propriété attachée) : celle qui l'enregistre auprès de
 /// WinUI.Xaml.Runtime. Le générateur de code l'ajoute à la clause uses dès que
 /// l'élément est employé, nommé ou non
 procedure XamlRegisterKitUnit(const AKind, AUnit: string);
+/// Unités déclarées (Key : AKind, Value : unité)
+function XamlKitUnits: TArray<TXamlKitProp>;
 /// Unité déclarée pour AKind ; pour une balise, à défaut, l'unité de son type de champ
 /// ('' : inconnue)
 function XamlKitUnit(const AKind: string): string;
@@ -155,6 +169,8 @@ function XamlKitUnit(const AKind: string): string;
 /// avec le préfixe wui: (XamlInsertChild déclare l'espace de noms, ou reprend le préfixe
 /// déjà déclaré pour XAML_KIT_NAMESPACE)
 procedure XamlRegisterKitSnippet(const ACaption, ASnippet: string);
+/// Retire une entrée de la palette XAML (finalization du module qui l'a déclarée)
+procedure XamlUnregisterKitSnippet(const ACaption: string);
 /// Entrées déclarées (Key : libellé, Value : XAML), dans l'ordre de déclaration
 function XamlKitSnippets: TArray<TXamlKitProp>;
 /// Valeur d'un attribut du kit (AProps), ADefault s'il est absent
@@ -292,6 +308,12 @@ begin
   GKitTags.AddOrSetValue(ALocalName, Info);
 end;
 
+procedure XamlUnregisterKitTag(const ALocalName: string);
+begin
+  if GKitTags <> nil then
+    GKitTags.Remove(ALocalName);
+end;
+
 function XamlKitTagFieldType(const ALocalName: string): string;
 var
   Info: TKitTagInfo;
@@ -302,8 +324,38 @@ begin
     Result := '';
 end;
 
+function XamlKitTagNames: TArray<string>;
+begin
+  if GKitTags = nil then
+    Result := nil
+  else
+    Result := GKitTags.Keys.ToArray;
+end;
+
+function XamlKitTagInfo(const ALocalName: string; out AKnownProps: TArray<string>;
+  out AExpander: TXamlKitTagExpander; out AFieldType: string): Boolean;
+var
+  Info: TKitTagInfo;
+begin
+  Result := (GKitTags <> nil) and GKitTags.TryGetValue(ALocalName, Info);
+  if Result then
+  begin
+    AKnownProps := Info.Known;
+    AExpander := Info.Expander;
+    AFieldType := Info.FieldType;
+  end;
+end;
+
 var
   GKitUnits: TDictionary<string, string>;
+
+function XamlKitUnits: TArray<TXamlKitProp>;
+begin
+  if GKitUnits = nil then
+    Result := nil
+  else
+    Result := GKitUnits.ToArray;
+end;
 
 procedure XamlRegisterKitUnit(const AKind, AUnit: string);
 begin
@@ -336,6 +388,13 @@ begin
       Exit;
     end;
   GKitSnippets := GKitSnippets + [TXamlKitProp.Create(ACaption, ASnippet)];
+end;
+
+procedure XamlUnregisterKitSnippet(const ACaption: string);
+begin
+  for var I := High(GKitSnippets) downto 0 do
+    if GKitSnippets[I].Key = ACaption then
+      Delete(GKitSnippets, I, 1);
 end;
 
 function XamlKitSnippets: TArray<TXamlKitProp>;

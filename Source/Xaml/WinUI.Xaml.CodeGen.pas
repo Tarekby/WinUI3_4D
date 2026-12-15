@@ -493,7 +493,7 @@ implementation
 uses
   System.StrUtils, System.RegularExpressions, System.Generics.Collections,
   System.Generics.Defaults, System.Character, System.Math, System.IOUtils,
-  WinUI.Xaml.Lint;
+  WinUI.Xaml.Lint, WinUI.Design;
 
 const
   sTplHello: TXamlText = (EN: 'Hello!'; FR: 'Bonjour !'; DE: 'Hallo!'; JA: 'こんにちは!');
@@ -2575,6 +2575,10 @@ begin
           K.Source := 'WinUI';
           List.Add(K);
         end;
+    // rôles de design du kit (WinUI.Design : WUISurfaceCard, WUITextTitle…), fusionnés
+    // dans les ressources de l'application
+    if AWithTheme then
+      XamlScanResourceKeys(WUIDesignDefaultsXaml, 'WinUI for Delphi', List, Seen);
     Result := List.ToArray;
   finally
     Seen.Free;

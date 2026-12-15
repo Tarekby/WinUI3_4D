@@ -98,6 +98,7 @@ type
     FAccentBefore: Cardinal;                 // accent d'avant le premier style à accent
     FStyleAccent: Boolean;                   // le style actif a imposé l'accent
     FScopes: TList<TPair<IInterface, string>>; // éléments à style de portée (réf. faible, nom)
+    FDeferred: TList<TPair<IInterface, Boolean>>; // hors de l'arbre, en attente de Loaded (réf. faible, style à reprendre)
     FVersion: Integer;
   private
     class constructor Create;
@@ -105,6 +106,8 @@ type
     class function Find(const AName: string; out AXaml: string): Boolean;
     class function GetActiveStyleName: string; static;
     class procedure Apply(const AName, AXaml: string);
+    class procedure ReapplyScope(const AElement: IFrameworkElement; const AName: string);
+    class procedure DeferUntilLoaded(const AElement: IFrameworkElement; AReapply: Boolean);
   public const
     /// Style natif de WinUI (Fluent), sans aucun remplacement
     SystemStyleName = 'Fluent';
@@ -172,7 +175,7 @@ implementation
 
 uses
   System.Math, System.RegularExpressions, Winapi.WinRT, Winapi.Foundation.Collections, Winapi.UI, WinUI.Xaml.Lang,
-  WinUI.StyleTokens;
+  WinUI.StyleTokens, WinUI.Design;
 
 const
   STYLE_NAME_KEY = 'WUIStyleName';
@@ -402,7 +405,7 @@ var
 begin
   SB := TStringBuilder.Create;
   try
-    for var E in StyleTokenTable do
+    for var E in WUIDesignTokens do
     begin
       if AOwn.ContainsKey(E.Key) then
         Continue;
@@ -446,7 +449,9 @@ begin
   end;
 end;
 
-// Couleurs (jetons) d'un dictionnaire du style -> AOverrides ; toutes ses clés -> AOwn
+// Couleurs des jetons Fluent (StyleColorTable) d'un dictionnaire du style -> AOverrides ;
+// toutes ses autres clés -> AOwn. Une couleur dont la clé n'est pas un jeton (couleur de
+// skin, couleur de l'auteur) reste au style : elle n'est ni régénérée ni recopiée.
 procedure ReadStyleColors(const ADict: IResourceDictionary; AOverrides: TDictionary<string, Cardinal>;
   AOwn: TDictionary<string, Boolean>);
 begin
@@ -457,11 +462,25 @@ begin
   begin
     if K.StartsWith('SystemAccentColor') or (K = STYLE_NAME_KEY) or (K = STYLE_SEED_KEY) then
       Continue;   // accent : WUISetAccentColor (nuances calculées)
-    var C: Cardinal;
-    if ColorValue(Map.Lookup(WUIBoxString(K)), C) then
+    var C, Fluent: Cardinal;
+    if (FluentColor(False, K, Fluent) or FluentColor(True, K, Fluent))
+      and ColorValue(Map.Lookup(WUIBoxString(K)), C) then
       AOverrides.AddOrSetValue(K, C)
     else
       AOwn.AddOrSetValue(K, True);   // pinceau ou ressource écrits par l'auteur du style
+  end;
+end;
+
+// Clés que le XAML d'un style définit lui-même (pinceaux d'une skin…), hors nom, graines
+// et accent : le dictionnaire d'accent ne doit pas les régénérer
+function StyleOwnKeys(const AXaml: string): TArray<string>;
+begin
+  Result := nil;
+  for var M in TRegEx.Matches(AXaml, 'x:Key\s*=\s*"([^"]+)"') do
+  begin
+    var K := M.Groups[1].Value;
+    if (K <> STYLE_NAME_KEY) and (K <> STYLE_SEED_KEY) and not K.StartsWith('SystemAccentColor') then
+      Result := Result + [K];
   end;
 end;
 
@@ -515,6 +534,13 @@ begin
   Result.H := Result.H * 60;
 end;
 
+// Arrondi identique en Win32 (calcul x87 en précision étendue) et en Win64 (double) :
+// une valeur à quelques 1e-16 de n,5 tomberait d'un côté ou de l'autre selon la plateforme.
+function StableRound(V: Double): Integer;
+begin
+  Result := Round(V + 1E-9);
+end;
+
 function HslToRgb(const C: THsl): Cardinal;
 
   function Hue(P, Q, T: Double): Double;
@@ -529,7 +555,7 @@ function HslToRgb(const C: THsl): Cardinal;
 
   function Byte255(V: Double): Cardinal;
   begin
-    Result := Cardinal(EnsureRange(Round(V * 255), 0, 255));
+    Result := Cardinal(EnsureRange(StableRound(V * 255), 0, 255));
   end;
 
 var
@@ -577,7 +603,7 @@ begin
   begin
     var F := (AArgb shr Shift) and $FF;
     var U := (AUnder shr Shift) and $FF;
-    Result := Result or (Cardinal(Round(F * A + U * (1 - A))) shl Shift);
+    Result := Result or (Cardinal(StableRound(F * A + U * (1 - A))) shl Shift);
   end;
 end;
 
@@ -883,6 +909,7 @@ begin
   FActive := SystemStyleName;
   FAccentBefore := WUI_ACCENT_SYSTEM;
   FScopes := TList<TPair<IInterface, string>>.Create;
+  FDeferred := TList<TPair<IInterface, Boolean>>.Create;
   // styles fournis, générés : neutres teintés et accent
   var Seed := TWUIStyleSeed.Create('Slate');
   Seed.Accent := $0F7B8A;
@@ -905,7 +932,8 @@ begin
   FreeAndNil(GFluentColors[True]);
   FStyles.Free;
   FNames.Free;
-  FScopes.Free;
+  FreeAndNil(FScopes);     // nil : un Loaded en attente qui arrive après ne fait rien
+  FreeAndNil(FDeferred);
 end;
 
 class function TWUIStyleManager.Find(const AName: string; out AXaml: string): Boolean;
@@ -954,10 +982,81 @@ begin
         var FE: IFrameworkElement;
         if Supports(WUIResolveWeak(Pair.Key), IFrameworkElement, FE) then
           try
-            ApplyToElement(FE, Result);
+            ReapplyScope(FE, Result);
           except
           end;
       end;
+end;
+
+// Portée reprise après un rechargement du style. Un élément hors de l'arbre (page
+// quittée, pas encore libérée) n'est pas touché : il reprend le style à son prochain
+// Loaded (page en cache), ou jamais s'il est libéré avant.
+class procedure TWUIStyleManager.ReapplyScope(const AElement: IFrameworkElement; const AName: string);
+begin
+  if AElement.IsLoaded then
+    ApplyToElement(AElement, AName)
+  else
+    DeferUntilLoaded(AElement, True);
+end;
+
+// Relecture des ressources d'un élément hors de l'arbre reportée à son prochain Loaded.
+// Hors de l'arbre, changer ses ressources de thème (bascule de RequestedTheme) fait
+// réévaluer les états visuels de ses contrôles sans parent de modèle : une liaison
+// TemplatedParent y donne une valeur vide et WinUI plante (Expander, CommandBar :
+// ValidateCornerRadiusValue). AReapply : le style suivi est réappliqué (rechargé
+// entre-temps), sinon les ressources de thème sont seulement relues.
+class procedure TWUIStyleManager.DeferUntilLoaded(const AElement: IFrameworkElement; AReapply: Boolean);
+begin
+  for var I := 0 to FDeferred.Count - 1 do
+    if WUISameObject(WUIResolveWeak(FDeferred[I].Key), AElement) then
+    begin
+      // déjà en attente : la reprise du style l'emporte
+      if AReapply and not FDeferred[I].Value then
+        FDeferred[I] := TPair<IInterface, Boolean>.Create(FDeferred[I].Key, True);
+      Exit;
+    end;
+  var Ref := WUIWeakRef(AElement);
+  if Ref = nil then
+    Exit;
+  FDeferred.Add(TPair<IInterface, Boolean>.Create(Ref, AReapply));
+  // la méthode anonyme ne garde que la référence faible (l'élément garde le gestionnaire)
+  var Token: EventRegistrationToken;
+  Token := AElement.add_Loaded(TWUIRoutedHandler.Create(
+    procedure
+    var
+      FE: IFrameworkElement;
+    begin
+      if FDeferred = nil then
+        Exit;
+      var Reapply := False;
+      var Found := False;
+      for var I := FDeferred.Count - 1 downto 0 do
+        if FDeferred[I].Key = Ref then
+        begin
+          Reapply := FDeferred[I].Value;
+          FDeferred.Delete(I);
+          Found := True;
+        end;
+      if not Found or not Supports(WUIResolveWeak(Ref), IFrameworkElement, FE) then
+        Exit;
+      try
+        FE.remove_Loaded(Token);
+      except
+      end;
+      try
+        if Reapply then
+          // toujours suivi : son style actuel (ApplyToElement(…, '') entre-temps : rien)
+          for var Pair in FScopes.ToArray do
+            if WUISameObject(WUIResolveWeak(Pair.Key), FE) then
+            begin
+              ApplyToElement(FE, Pair.Value);
+              Exit;
+            end;
+        WUIBounceTheme(FE);
+      except
+        // élément en cours de destruction
+      end;
+    end));
 end;
 
 class function TWUIStyleManager.LoadFromFile(const AFileName: string): string;
@@ -1021,9 +1120,11 @@ begin
   try
     for var Dark := False to True do
     begin
-      // couleurs du premier niveau (tous les thèmes), puis celles du thème
+      // couleurs du premier niveau (tous les thèmes), puis celles du thème. Les autres clés
+      // du premier niveau (pinceaux, tailles, styles d'une skin) restent dans Own : un
+      // pinceau généré des dictionnaires de thème de Result les masquerait (ceux-ci sont
+      // cherchés avant StyleDict, fusionné à la fin).
       ReadStyleColors(StyleDict, Overrides[Dark], Own[Dark]);
-      Own[Dark].Clear;   // clés du premier niveau : pas des clés de thème
       if Dark then
         ReadStyleColors(ThemeDict(StyleDict, ['Dark', 'Default']), Overrides[Dark], Own[Dark])
       else
@@ -1087,6 +1188,9 @@ end;
 
 class procedure TWUIStyleManager.Apply(const AName, AXaml: string);
 begin
+  // pinceaux que le style définit lui-même (skins) : le dictionnaire d'accent ne les
+  // masque pas
+  WUISetAccentSkipKeys(StyleOwnKeys(AXaml));
   // accent du style ; sans accent : celui d'avant le style
   var Accent := StyleAccent(AXaml);
   if Accent <> WUI_ACCENT_SYSTEM then
@@ -1112,9 +1216,13 @@ begin
   // WinUI démarré : dictionnaire remplacé, puis ressources de thème relues
   if WUIAppResources <> nil then
   begin
-    if AXaml = '' then
-      WUISetStyleDictionary(nil)
-    else
+    // style précédent retiré avant de construire le nouveau : une variante qu'il redéfinit
+    // (x:Key="AccentButtonStyle" BasedOn="{StaticResource AccentButtonStyle}") cherche sa
+    // base au chargement, et prendrait sinon celle du style précédent (son modèle, ses
+    // bordures) au lieu de celle de Fluent. Nouveau style refusé : SetStyle remet le
+    // précédent
+    WUISetStyleDictionary(nil);
+    if AXaml <> '' then
       WUISetStyleDictionary(BuildDictionary(AXaml));
     WUIRefreshThemeResources;
   end;
@@ -1171,7 +1279,7 @@ begin
   // accent : celui du style, de Windows pour Fluent, sinon celui de l'application
   var Accent := StyleAccent(Xaml);
   if Fluent or (Accent <> WUI_ACCENT_SYSTEM) then
-    Result.MergedDictionaries.Append(WUILoadXaml(WUIAccentDictionaryXaml(Accent)) as IResourceDictionary);
+    Result.MergedDictionaries.Append(WUILoadXaml(WUIAccentDictionaryXaml(Accent, StyleOwnKeys(Xaml))) as IResourceDictionary);
 end;
 
 class procedure TWUIStyleManager.ApplyToElement(const AElement: IFrameworkElement; const AName: string);
@@ -1206,8 +1314,12 @@ begin
     if Ref <> nil then
       FScopes.Add(TPair<IInterface, string>.Create(Ref, AName));
   end;
+  // hors de l'arbre (page quittée, élément pas encore inséré) : relu à son chargement
   if Changed then
-    WUIBounceTheme(AElement);
+    if AElement.IsLoaded then
+      WUIBounceTheme(AElement)
+    else
+      DeferUntilLoaded(AElement, False);
 end;
 
 // Couleurs (ARGB) du thème clair que donne le XAML d'un style : premier niveau, puis

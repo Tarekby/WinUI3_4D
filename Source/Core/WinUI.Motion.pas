@@ -21,6 +21,9 @@ unit WinUI.Motion;
 //     (ConnectedAnimationService), entre deux vues ou deux pages ;
 //   - Storyboard nommé dans les ressources XAML ;
 //   - transitions de navigation d'un Frame (glissement, zoom avant, entrée).
+// Réglage de Windows « Effets d'animation » désactivé (accessibilité) : transitions
+// implicites retirées et entrées non jouées, les valeurs changent d'un coup
+// (WUIAnimationsEnabled, WUIMotionPolicy).
 // Partagée par le designer (WinUI.Controls) et le runtime XAML (WinUI.Xaml.Runtime).
 
 interface
@@ -43,6 +46,20 @@ type
     ntSlideFromLeft,
     ntSlideFromBottom,
     ntSuppress);        // aucune animation
+
+  /// Animations jouées ou non
+  TWUIMotionPolicy = (
+    mpSystem,           // selon le réglage de Windows « Effets d'animation »
+    mpReduced,          // jamais (valeurs posées d'un coup)
+    mpFull);            // toujours
+
+var
+  /// Animations du kit (WinUI.Motion, WinUI.Composition) : mpSystem par défaut
+  WUIMotionPolicy: TWUIMotionPolicy = mpSystem;
+
+/// Animations à jouer : WUIMotionPolicy, et pour mpSystem le réglage de Windows
+/// (Accessibilité > Effets visuels > Effets d'animation), relu à chaque appel
+function WUIAnimationsEnabled: Boolean;
 
 /// Transitions implicites d'un élément (Opacity, Translation, Scale, Rotation) :
 /// AKinds vide les retire. ADurationMs : durée de chaque animation
@@ -86,7 +103,21 @@ function WUINavigationTransition(AKind: TWUINavTransition): Animation_INavigatio
 implementation
 
 uses
-  System.Math, WinUI.Interop;
+  System.Math, Winapi.Windows, WinUI.Interop;
+
+function WUIAnimationsEnabled: Boolean;
+var
+  On: BOOL;
+begin
+  case WUIMotionPolicy of
+    mpReduced: Result := False;
+    mpFull: Result := True;
+  else
+    // SPI_GETCLIENTAREAANIMATION : le réglage que lit aussi UISettings.AnimationsEnabled
+    On := True;
+    Result := not SystemParametersInfo(SPI_GETCLIENTAREAANIMATION, 0, @On, 0) or On;
+  end;
+end;
 
 type
   /// Transition implicite : propriété de l'élément et type de la transition XAML
@@ -120,6 +151,8 @@ var
 begin
   if AElement = nil then
     Exit;
+  if not WUIAnimationsEnabled then
+    AKinds := [];
   var D := Duration(ADurationMs);
   for A := Low(TWUIImplicitAnimation) to High(TWUIImplicitAnimation) do
   begin
@@ -140,6 +173,8 @@ function WUIImplicitAnimationsXaml(const ATag: string; AKinds: TWUIImplicitAnima
   ADurationMs: Integer): string;
 begin
   Result := '';
+  if not WUIAnimationsEnabled then
+    Exit;
   for var A := Low(TWUIImplicitAnimation) to High(TWUIImplicitAnimation) do
     if A in AKinds then
       Result := Result + '<' + ATag + '.' + IMPLICIT_ANIMATIONS[A].Prop + '><' + IMPLICIT_ANIMATIONS[A].Kind +
@@ -260,7 +295,7 @@ var
 
 begin
   Result := nil;
-  if AElement = nil then
+  if (AElement = nil) or not WUIAnimationsEnabled then
     Exit;
   // montée : TranslateTransform (RenderTransform), pas Translation, pour ne pas toucher
   // aux propriétés de composition du contrôle

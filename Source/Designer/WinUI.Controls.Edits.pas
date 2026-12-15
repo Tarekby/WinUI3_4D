@@ -71,6 +71,7 @@ type
   public
     constructor Create(AOwner: TComponent); override;
     function LiveAutoHeight: Boolean; override;
+    function GrowsWithText: Boolean; override;
     /// Sélectionne tout le texte (TextBox.SelectAll natif) ; sans effet tant que la
     /// fenêtre n'est pas affichée
     procedure SelectAll;
@@ -181,6 +182,7 @@ type
     function IsDateStored: Boolean;
   protected
     function XamlTag: string; override;
+    function GrowsWithText: Boolean; override;
     procedure WriteXamlAttributes(SB: TStringBuilder); override;
     procedure PeerCreated; override;
     function CanObserve(const ID: Integer): Boolean; override;
@@ -419,6 +421,11 @@ end;
 // Champ d'une ligne dont la hauteur laisse la place d'une Description : hauteur
 // naturelle (la zone de saisie n'est pas étirée ; le texte d'aide, affiché ou
 // retiré par code, prend la place réservée en dessous)
+function TWUIEdit.GrowsWithText: Boolean;
+begin
+  Result := not IsMultiLine;
+end;
+
 function TWUIEdit.LiveAutoHeight: Boolean;
 begin
   Result := not IsMultiLine and
@@ -613,6 +620,11 @@ begin
   FIsOutOfScopeEnabled := True;
   FIsTodayHighlighted := True;
   SetBounds(0, 0, 200, 32);
+end;
+
+function TWUIDatePicker.GrowsWithText: Boolean;
+begin
+  Result := True;
 end;
 
 function TWUIDatePicker.XamlTag: string;

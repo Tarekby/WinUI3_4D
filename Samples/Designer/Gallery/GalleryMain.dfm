@@ -15,6 +15,7 @@ object frmGallery: TfrmGallery
   Position = poScreenCenter
   OnCreate = FormCreate
   CompactSize = csSmall
+  RememberPlacement = True
   Backdrop = bdMica
   TextHeight = 15
   object tbMain: TWUITitleBar
@@ -88,6 +89,11 @@ object frmGallery: TfrmGallery
         Page = pgData
       end
       item
+        Caption = 'Data grid'
+        Icon = 'E80A'
+        Page = pgGrid
+      end
+      item
         Caption = 'Status and notifications'
         Icon = 'Important'
         Page = pgStatus
@@ -131,6 +137,11 @@ object frmGallery: TfrmGallery
         Caption = 'Dialogs'
         Icon = 'Comment'
         Page = pgDialogs
+      end
+      item
+        Caption = 'Activation'
+        Icon = 'OpenWith'
+        Page = pgActivation
       end
       item
         Caption = 'Extensions'
@@ -562,16 +573,16 @@ object frmGallery: TfrmGallery
       object rbZoomOut: TWUIRepeatButton
         Left = 660
         Top = 240
-        Width = 130
+        Width = 150
         Height = 32
         Caption = 'Zoom out'
         Glyph = 'ZoomOut'
         OnClick = rbZoomOutClick
       end
       object rbZoomIn: TWUIRepeatButton
-        Left = 802
+        Left = 822
         Top = 240
-        Width = 130
+        Width = 150
         Height = 32
         Caption = 'Zoom in'
         Glyph = 'ZoomIn'
@@ -937,16 +948,16 @@ object frmGallery: TfrmGallery
       object btnTask: TWUIButton
         Left = 32
         Top = 584
-        Width = 220
+        Width = 280
         Height = 32
         Accent = True
         Caption = 'Run a background task'
         OnClick = btnTaskClick
       end
       object lblTask: TWUILabel
-        Left = 268
+        Left = 328
         Top = 590
-        Width = 680
+        Width = 620
         Height = 24
         Caption = 
           'TTask.Run computes in the background; TThread.Queue reports the ' +
@@ -961,15 +972,15 @@ object frmGallery: TfrmGallery
       object btnNotify: TWUIButton
         Left = 32
         Top = 680
-        Width = 220
+        Width = 280
         Height = 32
         Caption = 'Send a Windows notification'
         OnClick = btnNotifyClick
       end
       object lblNotify: TWUILabel
-        Left = 268
+        Left = 328
         Top = 686
-        Width = 680
+        Width = 620
         Height = 24
         Caption = 
           'TWUINotification: a toast in the Windows notification center, wi' +
@@ -1855,6 +1866,103 @@ object frmGallery: TfrmGallery
         TextColor = tcSecondary
       end
     end
+    object pgGrid: TWUIPanel
+      Left = 240
+      Top = 0
+      Width = 1000
+      Height = 752
+      Align = alClient
+      AutoScroll = True
+      PanelStyle = psNone
+      DesignSize = (
+        1000
+        752)
+      object lblGrid: TWUILabel
+        Left = 32
+        Top = 24
+        Width = 700
+        Height = 40
+        Caption = 'Data grid'
+        TextStyle = tsTitle
+      end
+      object lblGridDesc: TWUILabel
+        Left = 32
+        Top = 72
+        Width = 936
+        Height = 44
+        Anchors = [akLeft, akTop, akRight]
+        Caption = 
+          'TWUIDataGrid (extension) shows a TFDMemTable like a TDBGrid. Click a' +
+          ' header to sort (Shift: several columns); header menu: group, freeze' +
+          ', hide; drag a header to move it, its right edge to resize it.'
+        WordWrap = True
+      end
+      object chkGridEdit: TWUICheckBox
+        Left = 32
+        Top = 124
+        Width = 300
+        Height = 32
+        Caption = 'Edit in place (double-click or F2)'
+        OnClick = chkGridEditClick
+      end
+      object chkGridGroup: TWUICheckBox
+        Left = 360
+        Top = 124
+        Width = 300
+        Height = 32
+        Caption = 'Group by country'
+        OnClick = chkGridGroupClick
+      end
+      object gridOrders: TWUIDataGrid
+        Left = 32
+        Top = 168
+        Width = 936
+        Height = 552
+        Anchors = [akLeft, akTop, akRight, akBottom]
+        Columns = <
+          item
+            FieldName = 'Order'
+            Width = 100
+          end
+          item
+            FieldName = 'Customer'
+            Width = 0
+          end
+          item
+            FieldName = 'Country'
+            Width = 130
+          end
+          item
+            Alignment = taCenter
+            FieldName = 'Date'
+            Width = 110
+          end
+          item
+            Alignment = taRightJustify
+            FieldName = 'Qty'
+            Width = 80
+            Aggregate = gaSum
+          end
+          item
+            Alignment = taRightJustify
+            FieldName = 'Amount'
+            Width = 120
+            Aggregate = gaSum
+          end
+          item
+            Alignment = taCenter
+            FieldName = 'Paid'
+            Width = 70
+            Kind = ckCheck
+          end>
+        DataSource = dsOrders
+        ColumnResize = True
+        ColumnMenu = True
+        ColumnMove = True
+        AllowInsert = True
+        AllowDelete = True
+      end
+    end
     object pgData: TWUIPanel
       Left = 240
       Top = 0
@@ -2377,6 +2485,133 @@ object frmGallery: TfrmGallery
         TextStyle = tsCaption
       end
     end
+    object pgActivation: TWUIPanel
+      Left = 240
+      Top = 0
+      Width = 1000
+      Height = 752
+      Align = alClient
+      AutoScroll = True
+      PanelStyle = psNone
+      ExplicitWidth = 994
+      ExplicitHeight = 735
+      object lblActivation: TWUILabel
+        Left = 32
+        Top = 24
+        Width = 700
+        Height = 40
+        Caption = 'Activation'
+        TextStyle = tsTitle
+      end
+      object lblActivationDesc: TWUILabel
+        Left = 32
+        Top = 72
+        Width = 900
+        Height = 48
+        Caption = 
+          'How the Gallery was started (WUIGetActivation): launch, file, li' +
+          'nk, sign-in or notification. It is single-instance: a link or a ' +
+          'file opened while it runs comes to this page (WUIOnActivated).'
+        WordWrap = True
+      end
+      object lblActLaunchHdr: TWUILabel
+        Left = 32
+        Top = 136
+        Width = 900
+        Height = 28
+        Caption = 'This launch'
+        TextStyle = tsSubtitle
+      end
+      object lblActLaunch: TWUILabel
+        Left = 32
+        Top = 172
+        Width = 900
+        Height = 24
+        Caption = '-'
+      end
+      object lblActRegHdr: TWUILabel
+        Left = 32
+        Top = 224
+        Width = 900
+        Height = 28
+        Caption = 'Register (unpackaged app)'
+        TextStyle = tsSubtitle
+      end
+      object lblActRegInfo: TWUILabel
+        Left = 32
+        Top = 260
+        Width = 900
+        Height = 48
+        Caption = 
+          'winuigallery: links and .wuigallery files, in the current user'#39 +
+          's registry, without administrator rights (ActivationRegistrationMa' +
+          'nager). A packaged app declares them in its manifest (make-msix.' +
+          'ps1 -Protocols, -FileTypes).'
+        WordWrap = True
+      end
+      object btnActRegister: TWUIButton
+        Left = 32
+        Top = 316
+        Width = 260
+        Height = 32
+        Accent = True
+        Caption = 'Register link and file type'
+        OnClick = btnActRegisterClick
+      end
+      object btnActUnregister: TWUIButton
+        Left = 304
+        Top = 316
+        Width = 160
+        Height = 32
+        Caption = 'Unregister'
+        OnClick = btnActUnregisterClick
+      end
+      object lblActRegState: TWUILabel
+        Left = 480
+        Top = 322
+        Width = 450
+        Height = 24
+        Caption = '-'
+      end
+      object lblActTryHdr: TWUILabel
+        Left = 32
+        Top = 372
+        Width = 900
+        Height = 28
+        Caption = 'Try it'
+        TextStyle = tsSubtitle
+      end
+      object btnActLink: TWUIButton
+        Left = 32
+        Top = 408
+        Width = 300
+        Height = 32
+        Caption = 'Open winuigallery:hello?from=gallery'
+        OnClick = btnActLinkClick
+      end
+      object btnActFile: TWUIButton
+        Left = 344
+        Top = 408
+        Width = 260
+        Height = 32
+        Caption = 'Open a .wuigallery file'
+        OnClick = btnActFileClick
+      end
+      object lblActForwardHdr: TWUILabel
+        Left = 32
+        Top = 464
+        Width = 900
+        Height = 28
+        Caption = 'Forwarded to this window (WUIOnActivated)'
+        TextStyle = tsSubtitle
+      end
+      object lstActivations: TWUIListBox
+        Left = 32
+        Top = 500
+        Width = 900
+        Height = 200
+      end
+    end
     object pgSettings: TWUIPanel
       Left = 240
       Top = 0
@@ -2429,6 +2664,27 @@ object frmGallery: TfrmGallery
         Height = 60
         Header = 'Compact density'
         OnClick = tsCompactClick
+      end
+      object cbSkin: TWUIComboBox
+        Left = 32
+        Top = 544
+        Width = 400
+        Height = 60
+        Header = 'Skin'
+        OnChange = cbSkinChange
+      end
+      object lblSkinInfo: TWUILabel
+        Left = 32
+        Top = 616
+        Width = 700
+        Height = 72
+        Caption =
+          'Skins made with WinUI Skin Designer (Skins folder): they change t' +
+          'he look of the controls, not only their colors. Fluent: no skin. ' +
+          'A skin that sets the height of the fields turns the compact dens' +
+          'ity off.'
+        TextColor = tcSecondary
+        WordWrap = True
       end
     end
     object pgHome: TWUIPanel
@@ -2892,6 +3148,10 @@ object frmGallery: TfrmGallery
     DataSet = mtWorld
     Left = 1420
     Top = 176
+  end
+  object dsOrders: TDataSource
+    Left = 1420
+    Top = 232
   end
   object blData: TBindingsList
     Methods = <>

@@ -76,9 +76,10 @@ See [CHANGELOG.md](CHANGELOG.md) for the full list.
 ## The data grid
 
 `TWUIDataGrid` brings a full-featured, data-aware grid made of native WinUI controls:
-sorting on several columns, per-column filters, grouping with collapsible groups, frozen columns,
+sorting on several columns, per-column filters, grouping on several levels with collapsible groups, frozen columns,
 column resizing and reordering, in-place editing (text, dates, lookups, pick lists, check boxes),
-read-only columns, totals in the footer, paging for large data sets, saved layouts, and copy to the clipboard.
+read-only columns, totals in the footer, expandable row details, two-level headers, selection check boxes,
+paging for large data sets, saved layouts, and copy to the clipboard.
 Bind it to a `TDataSource`, or through **LiveBindings** with `TLinkGridToDataSource`.
 
 ![Data grid](docs/images/datagrid.png)
@@ -224,7 +225,7 @@ Tools\Deploy\deploy-app.ps1 -Project Samples\Xaml\Showcase -Platform Win64 -Zip
 | `Samples\Xaml\Showcase` | A complete XAML application: navigation, MVVM, dialogs, styles, motion, drag and drop |
 | `Samples\Xaml\DataModuleGrid` | A data module and a XAML window whose grid is bound with LiveBindings |
 | `Samples\Xaml\Contacts`, `Navigation`, `Profil`, `VclPages` | XAML basics, page navigation, MVVM, XAML pages inside a VCL form |
-| `Samples\Extensible` | The extension components (ComboBoxEx included), from the designer and from XAML |
+| `Samples\Extensible` | The extension components (ComboBoxEx, and ProgressSteps, CodeBox, PasswordStrength and HoldButton in SignupDemo), from the designer and from XAML |
 
 ## Project layout
 

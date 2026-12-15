@@ -20,14 +20,26 @@ unit WinUI.Ext.DataGridBind;
 // lien désactivé ou détruit : grille déliée.
 //
 // Unité ajoutée à la clause uses par le concepteur LiveBindings (UsesUnits).
+//
+// Point d'extension : un composant qui contient une TWUIDataGrid se rend
+// liable en enregistrant ses propres fabriques (TLinkGridToDataSourceColumnFactory et
+// TBindEditorFactory) qui renvoient WUIGridColumnManager / WUIGridBindEditor de sa grille.
 
 interface
+
+uses
+  WinUI.Ext.DataGrid;
+
+/// Gestion des colonnes du lien (ILinkGridToDataSourceControlManager) pour AGrid
+function WUIGridColumnManager(AGrid: TWUIDataGrid): IInterface;
+/// Éditeur de liste du lien (IBindListEditorCommon, IBindListEditor) pour AGrid
+function WUIGridBindEditor(AGrid: TWUIDataGrid): IInterface;
 
 implementation
 
 uses
   System.SysUtils, System.Classes, System.Rtti, System.Bindings.EvalProtocol, Data.DB, Data.Bind.Components, Data.Bind.Grid,
-  Data.Bind.DBScope, WinUI.Xaml.Lang, WinUI.Ext.DataGrid;
+  Data.Bind.DBScope, WinUI.Xaml.Lang;
 
 const
   sDfm = 'DFM';
@@ -454,6 +466,16 @@ end;
 function TWUIGridEditorFactory.CreateEditor(AIntf: TGuid; AObject: TObject): IInterface;
 begin
   Result := TWUIGridBindEditor.Create(TWUIDataGrid(AObject));
+end;
+
+function WUIGridColumnManager(AGrid: TWUIDataGrid): IInterface;
+begin
+  Result := TWUIGridColumnManager.Create(AGrid) as ILinkGridToDataSourceControlManager;
+end;
+
+function WUIGridBindEditor(AGrid: TWUIDataGrid): IInterface;
+begin
+  Result := TWUIGridBindEditor.Create(AGrid) as IBindListEditor;
 end;
 
 initialization

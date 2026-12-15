@@ -16,6 +16,43 @@
 
             <Border Style="{StaticResource Card}">
                 <StackPanel Spacing="12">
+                    <TextBlock Text="Steps, code, password strength, hold to confirm" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock Text="Native elements only: theme colours, colour and scale transitions and a Storyboard of WinUI animate them. &lt;wui:ProgressSteps&gt; (CurrentStep bound, a click on a completed step goes back), &lt;wui:CodeBox&gt; (typing moves on, Backspace goes back, a paste fills the boxes), &lt;wui:PasswordStrength&gt;, &lt;wui:HoldButton&gt; (released too early, nothing happens)."
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    <wui:ProgressSteps x:Name="psOrder" CurrentStep="{Binding Step, Mode=TwoWay}" AllowStepClick="True">
+                        <x:String>Cart;3 items</x:String>
+                        <x:String>Delivery;Address and date</x:String>
+                        <x:String>Payment</x:String>
+                        <x:String>Confirmation</x:String>
+                    </wui:ProgressSteps>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="Previous" Click="StepBack_Click" />
+                        <Button Content="Next" Style="{StaticResource AccentButtonStyle}" Click="StepNext_Click" />
+                        <CheckBox x:Name="chkStepError" Content="Error on the current step" Click="StepError_Click" Margin="8,0,0,0" />
+                    </StackPanel>
+                    <Grid ColumnSpacing="32">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="16">
+                            <wui:CodeBox x:Name="cbOtp" Header="Verification code" Length="6" GroupSize="3"
+                                         Value="{Binding Code, Mode=TwoWay}" />
+                            <wui:PasswordStrength x:Name="pwNew" Header="New password"
+                                                  PlaceholderText="At least 12 characters" Width="320" />
+                            <wui:HoldButton x:Name="hbDelete" Content="Hold to delete the account" Kind="Critical"
+                                            HoldTime="1500" />
+                        </StackPanel>
+                        <wui:ProgressSteps Grid.Column="1" Orientation="Vertical" CurrentStep="2" HasError="True"
+                                           Items="Account;E-mail confirmed|Profile;Name and photo|Bank details;IBAN refused|Done" />
+                    </Grid>
+                    <TextBlock x:Name="txtSteps" Text="{Binding StepsSummary}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel Spacing="12">
                     <TextBlock Text="ComboBox with a clear button" Style="{StaticResource SubtitleTextBlockStyle}" />
                     <TextBlock Text="wui:ComboBox.ClearButton=&quot;True&quot; on a native ComboBox. Delete or Backspace also clears it."
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />

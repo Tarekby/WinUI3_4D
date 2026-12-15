@@ -53,6 +53,7 @@ uses
   WinUI.Interop,
   WinUI.Motion,
   WinUI.DataTransfer,
+  WinUI.Design,
   WinUI.Controls.Base, WinUI.Controls.Text, WinUI.Controls.Buttons, WinUI.Controls.Edits, WinUI.Controls.Lists, WinUI.Controls.Ranges, WinUI.Controls.Containers;
 
 const
@@ -71,6 +72,15 @@ const
   tsTitle = WinUI.Controls.Base.tsTitle;
   tsTitleLarge = WinUI.Controls.Base.tsTitleLarge;
   tsDisplay = WinUI.Controls.Base.tsDisplay;
+  tsNumber = WinUI.Controls.Base.tsNumber;
+  sfNone = WinUI.Design.sfNone;
+  sfPage = WinUI.Design.sfPage;
+  sfSection = WinUI.Design.sfSection;
+  sfCard = WinUI.Design.sfCard;
+  sfInset = WinUI.Design.sfInset;
+  sfHero = WinUI.Design.sfHero;
+  sfTile = WinUI.Design.sfTile;
+  sfBadge = WinUI.Design.sfBadge;
   tcDefault = WinUI.Controls.Base.tcDefault;
   tcSecondary = WinUI.Controls.Base.tcSecondary;
   tcTertiary = WinUI.Controls.Base.tcTertiary;
@@ -158,6 +168,7 @@ type
   TWUIInfoSeverity = WinUI.Controls.Base.TWUIInfoSeverity;
   TWUIInfoBar = WinUI.Controls.Containers.TWUIInfoBar;
   TWUIPanelBackdrop = WinUI.Controls.Containers.TWUIPanelBackdrop;
+  TWUISurface = WinUI.Design.TWUISurface;
 
 var
   // variables de WinUI.Controls.Base, mêmes emplacements mémoire

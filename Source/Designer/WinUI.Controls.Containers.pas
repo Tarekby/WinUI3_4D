@@ -37,6 +37,7 @@ uses
   WinUI.Interop,
   WinUI.Motion,
   WinUI.DataTransfer,
+  WinUI.Design,
   WinUI.Controls.Base;
 
 type
@@ -81,6 +82,7 @@ type
   TWUIPanel = class(TWUICustomContainer, IWUIStyleScope)
   private
     FPanelStyle: TWUIPanelStyle;
+    FSurface: TWUISurface;
     FBackdrop: TWUIPanelBackdrop;
     FDensity: TWUIDensity;
     FAutoScroll: Boolean;
@@ -93,8 +95,11 @@ type
     procedure SetDensity(const Value: TWUIDensity);
     procedure SetAutoScroll(const Value: Boolean);
     procedure SetBackdrop(const Value: TWUIPanelBackdrop);
+    procedure SetSurface(const Value: TWUISurface);
     function ContentHeight: Single;
     function UsesBackdrop: Boolean;
+    function DesignStyleXaml: string;
+    function SurfaceRes(const APart: string): string;
   protected
     function XamlTag: string; override;
     procedure WriteXamlAttributes(SB: TStringBuilder); override;
@@ -121,6 +126,10 @@ type
     /// wdCompact : contrôles du panneau en densité compacte (wdDefault : celle de la fiche)
     property Density: TWUIDensity read FDensity write SetDensity default wdDefault;
     property PanelStyle: TWUIPanelStyle read FPanelStyle write SetPanelStyle default psCard;
+    /// Rôle de design du panneau (WinUI.Design) : Page, Section, Card, Inset, Hero, Tile,
+    /// Badge. Fond, trait, arrondi, couleur du texte et ombre viennent du style de
+    /// l'application, qui peut les redéfinir ; sfNone : PanelStyle s'applique
+    property Surface: TWUISurface read FSurface write SetSurface default sfNone;
     property Padding;
     /// Style du panneau et de ses contrôles (TWUIStyleManager.StyleNames), autre que celui
     /// de la fiche ou de l'application ; '' : celui du conteneur. Les aperçus du designer
@@ -278,6 +287,22 @@ begin
   Result := False;
 end;
 
+// XAML du style qui donne l'élévation et le mouvement : celui du panneau, sinon celui
+// de l'application
+function TWUIPanel.DesignStyleXaml: string;
+begin
+  if FStyleName <> '' then
+    Result := TWUIStyleManager.StyleXaml(FStyleName)
+  else
+    Result := TWUIStyleManager.StyleXaml(TWUIStyleManager.ActiveStyleName);
+end;
+
+// {ThemeResource WUISurface<Rôle><Partie>}
+function TWUIPanel.SurfaceRes(const APart: string): string;
+begin
+  Result := '{ThemeResource ' + WUISurfaceKey(FSurface, APart) + '}';
+end;
+
 procedure TWUIPanel.WriteXamlAttributes(SB: TStringBuilder);
 begin
   // Background choisi : remplace le fond du style (un attribut XAML ne peut figurer
@@ -285,6 +310,17 @@ begin
   // réécrite à l'identique par WriteCommonAttributes (couleurs de TWUIControl)
   if FBackground <> clDefault then
     Attr(SB, 'Background', WUIColorXaml(FBackground));
+  // rôle de design : ressources du style (WinUI.Design), ombre ThemeShadow native
+  if FSurface <> sfNone then
+  begin
+    if (FBackground = clDefault) and not UsesBackdrop then
+      Attr(SB, 'Background', SurfaceRes('Background'));
+    Attr(SB, 'CornerRadius', SurfaceRes('CornerRadius'));
+    var Depth := WUISurfaceElevationOfXaml(DesignStyleXaml, FSurface);
+    if Depth > 0 then
+      Attr(SB, 'Translation', '0,0,' + FloatToStr(Depth, TFormatSettings.Invariant));
+    Exit;
+  end;
   case FPanelStyle of
     psCard:
       begin
@@ -306,17 +342,24 @@ const
   BackdropXaml: array[TWUIPanelBackdrop] of string = ('', '<MicaBackdrop/>',
     '<MicaBackdrop Kind="BaseAlt"/>', '<DesktopAcrylicBackdrop/>');
 var
-  Wrap: Boolean;
+  Wrap, Card, Surf: Boolean;
 begin
+  Surf := FSurface <> sfNone;
+  Card := not Surf and (FPanelStyle in [psCard, psLayer]);
+  // ombre native d'une surface élevée (Translation Z posée par WriteXamlAttributes)
+  if Surf and (WUISurfaceElevationOfXaml(DesignStyleXaml, FSurface) > 0) then
+    SB.Append('<Border.Shadow><ThemeShadow/></Border.Shadow>');
   // Fond système (SystemBackdropElement) en premier enfant d'une Grid : sous le trait de
   // la carte et sous les contrôles ; il ne reçoit pas les clics
-  Wrap := (FPanelStyle in [psCard, psLayer]) or UsesBackdrop;
+  Wrap := Card or Surf or UsesBackdrop;
   if Wrap then
     SB.Append('<Grid>');
   if UsesBackdrop then
   begin
     SB.Append('<SystemBackdropElement IsHitTestVisible="False"');
-    if FPanelStyle in [psCard, psLayer] then
+    if Surf then
+      Attr(SB, 'CornerRadius', SurfaceRes('CornerRadius'))
+    else if Card then
       Attr(SB, 'CornerRadius', '8');
     SB.Append('><SystemBackdropElement.SystemBackdrop>').Append(BackdropXaml[FBackdrop])
       .Append('</SystemBackdropElement.SystemBackdrop></SystemBackdropElement>');
@@ -325,7 +368,20 @@ begin
   // page : la zone des enfants est toute la zone client VCL. Un BorderThickness sur la
   // racine la réduirait d'un trait arrondi au pixel (1,333 DIP à 150 %), qu'aucune
   // marge fixe ne compense : un enfant alClient ou ancré en bas serait rogné
-  if FPanelStyle in [psCard, psLayer] then
+  if Surf then
+  begin
+    SB.Append('<Border IsHitTestVisible="False"');
+    Attr(SB, 'BorderBrush', SurfaceRes('BorderBrush'));
+    Attr(SB, 'BorderThickness', SurfaceRes('BorderThickness'));
+    Attr(SB, 'CornerRadius', SurfaceRes('CornerRadius'));
+    SB.Append('/>');
+    // couleur du texte de la surface (héritée par les libellés) : un Border n'a pas de
+    // Foreground, un ContentPresenter si
+    SB.Append('<ContentPresenter HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"');
+    Attr(SB, 'Foreground', SurfaceRes('Foreground'));
+    SB.Append('>');
+  end
+  else if Card then
     SB.Append('<Border BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"' +
       ' BorderThickness="1" CornerRadius="8" IsHitTestVisible="False"/>');
   // AutoScroll : défilement vertical natif ; la zone des enfants ne descend pas sous la
@@ -338,10 +394,18 @@ begin
   if FAutoScroll then
     AttrFloat(SB, 'MinHeight', ContentHeight);
   SB.Append('>');
+  // mouvement Lively : les contrôles d'une page ou d'une section entrent en cascade
+  // (transition de thème native, coupée quand Windows désactive les animations)
+  if (FSurface in [sfPage, sfSection]) and (WUIMotionOfXaml(DesignStyleXaml) = mpLively) then
+    SB.Append('<Grid.ChildrenTransitions><TransitionCollection>' +
+      '<EntranceThemeTransition IsStaggeringEnabled="True"/>' +
+      '</TransitionCollection></Grid.ChildrenTransitions>');
   WriteChildControlsXaml(SB);
   SB.Append('</Grid>');
   if FAutoScroll then
     SB.Append('</ScrollViewer>');
+  if Surf then
+    SB.Append('</ContentPresenter>');
   if Wrap then
     SB.Append('</Grid>');
 end;
@@ -475,6 +539,17 @@ begin
     WUIDensityChanged(Self);
 end;
 
+procedure TWUIPanel.SetSurface(const Value: TWUISurface);
+begin
+  if FSurface = Value then
+    Exit;
+  FSurface := Value;
+  if IsLive then
+    RecreatePeer
+  else
+    Invalidate;
+end;
+
 procedure TWUIPanel.SetPanelStyle(const Value: TWUIPanelStyle);
 begin
   if FPanelStyle = Value then
@@ -511,6 +586,7 @@ const
     TColor($F7F4F2));
 var
   Fill: TColor;
+  Framed: Boolean;
 begin
   case FPanelStyle of
     psCard:  Fill := clFluentCard;
@@ -518,20 +594,29 @@ begin
   else
     Fill := clNone;
   end;
+  Framed := FPanelStyle <> psNone;
+  // rôle de design : teintes de Fluent approchées (le style n'est pas lu au designer)
+  case FSurface of
+    sfPage:    begin Fill := clNone; Framed := False; end;
+    sfSection: begin Fill := clFluentFillAlt; Framed := True; end;
+    sfCard, sfTile: begin Fill := clFluentCard; Framed := True; end;
+    sfInset:   begin Fill := clFluentFillAlt; Framed := False; end;
+    sfHero, sfBadge: begin Fill := clFluentAccentDefault; Framed := False; end;
+  end;
   if FBackdrop <> pbNone then
     Fill := BackdropTint[FBackdrop];
   if FBackground <> clDefault then
     Fill := FBackground;
   if Fill = clNone then
   begin
-    if FPanelStyle <> psNone then
+    if Framed then
     begin
       C.Brush.Style := bsClear;
       C.Pen.Color := clFluentStroke;
       C.RoundRect(R.Left, R.Top, R.Right, R.Bottom, Sc(16), Sc(16));
     end;
   end
-  else if FPanelStyle = psNone then
+  else if not Framed then
     PaintBox(C, R, Fill, Fill, 0)
   else
     PaintBox(C, R, Fill, clFluentStroke, 8);

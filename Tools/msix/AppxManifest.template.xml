@@ -3,7 +3,9 @@
      Jetons : $(Name) $(Publisher) $(Version) $(Arch) $(Display) $(PublisherDisplay)
               $(Description) $(Exe) $(RuntimeName) $(RuntimeMinVersion) $(Clsid)
      Le bloc NOTIFICATIONS n'est gardé qu'avec -Notifications (TWUINotification) :
-     sans lui, l'enregistrement des notifications échoue (E_FAIL) en mode packagé. -->
+     sans lui, l'enregistrement des notifications échoue (E_FAIL) en mode packagé.
+     $(Activations) : protocoles (-Protocols) et types de fichiers (-FileTypes), lus par
+     WUIGetActivation ; le bloc EXTENSIONS disparaît quand il n'a rien. -->
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
          xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
          xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
@@ -27,8 +29,9 @@
     <Application Id="App" Executable="$(Exe)" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements DisplayName="$(Display)" Description="$(Description)" BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png"/>
-      <!--NOTIFICATIONS-->
+      <!--EXTENSIONS-->
       <Extensions>
+        <!--NOTIFICATIONS-->
         <desktop:Extension Category="windows.toastNotificationActivation">
           <desktop:ToastNotificationActivation ToastActivatorCLSID="$(Clsid)"/>
         </desktop:Extension>
@@ -39,8 +42,10 @@
             </com:ExeServer>
           </com:ComServer>
         </com:Extension>
+        <!--/NOTIFICATIONS-->
+        $(Activations)
       </Extensions>
-      <!--/NOTIFICATIONS-->
+      <!--/EXTENSIONS-->
     </Application>
   </Applications>
   <Capabilities><rescap:Capability Name="runFullTrust"/></Capabilities>

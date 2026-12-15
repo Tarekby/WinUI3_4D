@@ -1,0 +1,452 @@
+﻿<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- WinUI Skin Designer: skin for WinUI for Delphi (TWUIStyleManager.LoadFromFile + SetStyle) -->
+    <x:String x:Key="WUIStyleName">Aqua</x:String>
+    <x:String x:Key="WUISkinVersion">1</x:String>
+    <x:String x:Key="WUIStyleSeed">accent=0099BC;tint=00B7C3;strength=0.25;depth=0.3;text=0;radius=10;font=</x:String>
+    <Color x:Key="SystemAccentColor">#FF0099BC</Color>
+    <CornerRadius x:Key="ControlCornerRadius">10</CornerRadius>
+    <CornerRadius x:Key="OverlayCornerRadius">20</CornerRadius>
+
+    <Style x:Key="AccentButtonStyle" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
+        <Setter Property="CornerRadius" Value="14" />
+        <Setter Property="Background" Value="{ThemeResource AccentButtonBackground}" />
+        <Setter Property="Foreground" Value="{ThemeResource AccentButtonForeground}" />
+    </Style>
+
+    <Style TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+        <Setter Property="CornerRadius" Value="14" />
+    </Style>
+
+    <Style TargetType="ToggleButton" BasedOn="{StaticResource DefaultToggleButtonStyle}">
+        <Setter Property="CornerRadius" Value="14" />
+    </Style>
+
+    <Style TargetType="ToggleSwitch" BasedOn="{StaticResource DefaultToggleSwitchStyle}">
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="ToggleSwitch">
+              <Grid Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}">
+                <VisualStateManager.VisualStateGroups>
+                  <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal">
+                      <Storyboard>
+                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="OuterBorder" Storyboard.TargetProperty="Stroke">
+                          <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource ToggleSwitchStrokeOff}" />
+                        </ObjectAnimationUsingKeyFrames>
+                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="OuterBorder" Storyboard.TargetProperty="Fill">
+                          <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource ToggleSwitchFillOff}" />
+                        </ObjectAnimationUsingKeyFrames>
+                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobOff" Storyboard.TargetProperty="Fill">
+                          <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource ToggleSwitchKnobFillOff}" />
+                        </ObjectAnimationUsingKeyFrames>
+                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobOn" Storyboard.TargetProperty="Background">
+                          <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource ToggleSwitchKnobFillOn}" />
+                        </ObjectAnimationUsingKeyFrames>
+                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobBounds" Storyboard.TargetProperty="Fill">
+                          <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource ToggleSwitchFillOn}" />
+                        </ObjectAnimationUsingKeyFrames>
+                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobBounds" Storyboard.TargetProperty="Stroke">
+                          <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource ToggleSwitchStrokeOn}" />
+                        </ObjectAnimationUsingKeyFrames>
+                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="SwitchAreaGrid" Storyboard.TargetProperty="Background">
+                          <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource ToggleSwitchContainerBackground}" />
+                        </ObjectAnimationUsingKeyFrames>
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobOn" Storyboard.TargetProperty="Width" EnableDependentAnimation="True">
+                          <SplineDoubleKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" KeySpline="{StaticResource ControlFastOutSlowInKeySpline}" Value="12" />
+                        </DoubleAnimationUsingKeyFrames>
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobOn" Storyboard.TargetProperty="Height" EnableDependentAnimation="True">
+                          <SplineDoubleKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" KeySpline="{StaticResource ControlFastOutSlowInKeySpline}" Value="12" />
+                        </DoubleAnimationUsingKeyFrames>
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobOff" Storyboard.TargetProperty="Width" EnableDependentAnimation="True">
+                          <SplineDoubleKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" KeySpline="{StaticResource ControlFastOutSlowInKeySpline}" Value="12" />
+                        </DoubleAnimationUsingKeyFrames>
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobOff" Storyboard.TargetProperty="Height" EnableDependentAnimation="True">
+                          <SplineDoubleKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" KeySpline="{StaticResource ControlFastOutSlowInKeySpline}" Value="12" />
+                        </DoubleAnimationUsingKeyFrames>
+                      </Storyboard>
+                    </VisualState>
+                    <VisualState x:Name="PointerOver">
+                      <Storyboard>
+                        <ColorAnimationUsingKeyFrames Storyboard.TargetName="OuterBorder" Storyboard.TargetProperty="(Shape.Stroke).(SolidColorBrush.Color)">
+                          <LinearColorKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" Value="{ThemeResource ToggleSwitchStrokeOffPointerOver}" />
+                        </ColorAnimationUsingKeyFrames>
+                        <ColorAnimationUsingKeyFrames Storyboard.TargetName="OuterBorder" Storyboard.TargetProperty="(Shape.Fill).(SolidColorBrush.Color)">
+                          <LinearColorKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" Value="{ThemeResource ToggleSwitchFillOffPointerOver}" />
+                        </ColorAnimationUsingKeyFrames>
+                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobOff" Storyboard.TargetProperty="Fill">
+                          <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource ToggleSwitchKnobFillOffPointerOver}" />
+                        </ObjectAnimationUsingKeyFrames>
+                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobOn" Storyboard.TargetProperty="Background">
+                          <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource ToggleSwitchKnobFillOnPointerOver}" />
+                        </ObjectAnimationUsingKeyFrames>
+                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobBounds" Storyboard.TargetProperty="Fill">
+                          <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource ToggleSwitchFillOnPointerOver}" />
+                        </ObjectAnimationUsingKeyFrames>
+                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobBounds" Storyboard.TargetProperty="Stroke">
+                          <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource ToggleSwitchStrokeOnPointerOver}" />
+                        </ObjectAnimationUsingKeyFrames>
+                        <ColorAnimationUsingKeyFrames Storyboard.TargetName="SwitchAreaGrid" Storyboard.TargetProperty="(Panel.Background).(SolidColorBrush.Color)">
+                          <LinearColorKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" Value="{ThemeResource ToggleSwitchContainerBackgroundPointerOver}" />
+                        </ColorAnimationUsingKeyFrames>
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobOn" Storyboard.TargetProperty="Width" EnableDependentAnimation="True">
+                          <SplineDoubleKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" KeySpline="{StaticResource ControlFastOutSlowInKeySpline}" Value="14" />
+                        </DoubleAnimationUsingKeyFrames>
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobOn" Storyboard.TargetProperty="Height" EnableDependentAnimation="True">
+                          <SplineDoubleKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" KeySpline="{StaticResource ControlFastOutSlowInKeySpline}" Value="14" />
+                        </DoubleAnimationUsingKeyFrames>
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobOff" Storyboard.TargetProperty="Width" EnableDependentAnimation="True">
+                          <SplineDoubleKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" KeySpline="{StaticResource ControlFastOutSlowInKeySpline}" Value="14" />
+                        </DoubleAnimationUsingKeyFrames>
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobOff" Storyboard.TargetProperty="Height" EnableDependentAnimation="True">
+                          <SplineDoubleKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" KeySpline="{StaticResource ControlFastOutSlowInKeySpline}" Value="14" />
+                        </DoubleAnimationUsingKeyFrames>
+                      </Storyboard>
+                    </VisualState>
+                    <VisualState x:Name="Pressed">
+                      <VisualState.Setters>
+                        <Setter Target="SwitchKnobOn.HorizontalAlignment" Value="Right" />
+                        <Setter Target="SwitchKnobOn.Margin" Value="0,0,3,0" />
+                        <Setter Target="SwitchKnobOff.HorizontalAlignment" Value="Left" />
+                        <Setter Target="SwitchKnobOff.Margin" Value="3,0,0,0" />
+                      </VisualState.Setters>
+                      <Storyboard>
+                        <ColorAnimationUsingKeyFrames Storyboard.TargetName="OuterBorder" Storyboard.TargetProperty="(Shape.Stroke).(SolidColorBrush.Color)">
+                          <LinearColorKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" Value="{ThemeResource ToggleSwitchStrokeOffPressed}" />
+                        </ColorAnimationUsingKeyFrames>
+                        <ColorAnimationUsingKeyFrames Storyboard.TargetName="OuterBorder" Storyboard.TargetProperty="(Shape.Fill).(SolidColorBrush.Color)">
+                          <LinearColorKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" Value="{ThemeResource ToggleSwitchFillOffPressed}" />
+                        </ColorAnimationUsingKeyFrames>
+                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobBounds" Storyboard.TargetProperty="Fill">
+                          <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource ToggleSwitchFillOnPressed}" />
+                        </ObjectAnimationUsingKeyFrames>
+                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobBounds" Storyboard.TargetProperty="Stroke">
+                          <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource ToggleSwitchStrokeOnPressed}" />
+                        </ObjectAnimationUsingKeyFrames>
+                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobOff" Storyboard.TargetProperty="Fill">
+                          <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource ToggleSwitchKnobFillOffPressed}" />
+                        </ObjectAnimationUsingKeyFrames>
+                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobOn" Storyboard.TargetProperty="Background">
+                          <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource ToggleSwitchKnobFillOnPressed}" />
+                        </ObjectAnimationUsingKeyFrames>
+                        <ColorAnimationUsingKeyFrames Storyboard.TargetName="SwitchAreaGrid" Storyboard.TargetProperty="(Panel.Background).(SolidColorBrush.Color)">
+                          <LinearColorKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" Value="{ThemeResource ToggleSwitchContainerBackgroundPressed}" />
+                        </ColorAnimationUsingKeyFrames>
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobOn" Storyboard.TargetProperty="Width" EnableDependentAnimation="True">
+                          <SplineDoubleKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" KeySpline="{StaticResource ControlFastOutSlowInKeySpline}" Value="17" />
+                        </DoubleAnimationUsingKeyFrames>
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobOn" Storyboard.TargetProperty="Height" EnableDependentAnimation="True">
+                          <SplineDoubleKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" KeySpline="{StaticResource ControlFastOutSlowInKeySpline}" Value="14" />
+                        </DoubleAnimationUsingKeyFrames>
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobOff" Storyboard.TargetProperty="Width" EnableDependentAnimation="True">
+                          <SplineDoubleKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" KeySpline="{StaticResource ControlFastOutSlowInKeySpline}" Value="17" />
+                        </DoubleAnimationUsingKeyFrames>
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobOff" Storyboard.TargetProperty="Height" EnableDependentAnimation="True">
+                          <SplineDoubleKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" KeySpline="{StaticResource ControlFastOutSlowInKeySpline}" Value="14" />
+                        </DoubleAnimationUsingKeyFrames>
+                      </Storyboard>
+                    </VisualState>
+                    <VisualState x:Name="Disabled">
+                      <Storyboard>
+                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="HeaderContentPresenter" Storyboard.TargetProperty="Foreground">
+                          <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource ToggleSwitchHeaderForegroundDisabled}" />
+                        </ObjectAnimationUsingKeyFrames>
+                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="OffContentPresenter" Storyboard.TargetProperty="Foreground">
+                          <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource ToggleSwitchContentForegroundDisabled}" />
+                        </ObjectAnimationUsingKeyFrames>
+                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="OnContentPresenter" Storyboard.TargetProperty="Foreground">
+                          <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource ToggleSwitchContentForegroundDisabled}" />
+                        </ObjectAnimationUsingKeyFrames>
+                        <ColorAnimationUsingKeyFrames Storyboard.TargetName="OuterBorder" Storyboard.TargetProperty="(Shape.Stroke).(SolidColorBrush.Color)">
+                          <LinearColorKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" Value="{ThemeResource ToggleSwitchStrokeOffDisabled}" />
+                        </ColorAnimationUsingKeyFrames>
+                        <ColorAnimationUsingKeyFrames Storyboard.TargetName="OuterBorder" Storyboard.TargetProperty="(Shape.Fill).(SolidColorBrush.Color)">
+                          <LinearColorKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" Value="{ThemeResource ToggleSwitchFillOffDisabled}" />
+                        </ColorAnimationUsingKeyFrames>
+                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobBounds" Storyboard.TargetProperty="Fill">
+                          <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource ToggleSwitchFillOnDisabled}" />
+                        </ObjectAnimationUsingKeyFrames>
+                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobBounds" Storyboard.TargetProperty="Stroke">
+                          <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource ToggleSwitchStrokeOnDisabled}" />
+                        </ObjectAnimationUsingKeyFrames>
+                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobOff" Storyboard.TargetProperty="Fill">
+                          <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource ToggleSwitchKnobFillOffDisabled}" />
+                        </ObjectAnimationUsingKeyFrames>
+                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobOn" Storyboard.TargetProperty="Background">
+                          <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource ToggleSwitchKnobFillOnDisabled}" />
+                        </ObjectAnimationUsingKeyFrames>
+                        <ColorAnimationUsingKeyFrames Storyboard.TargetName="SwitchAreaGrid" Storyboard.TargetProperty="(Panel.Background).(SolidColorBrush.Color)">
+                          <LinearColorKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" Value="{ThemeResource ToggleSwitchContainerBackgroundDisabled}" />
+                        </ColorAnimationUsingKeyFrames>
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobOn" Storyboard.TargetProperty="Width" EnableDependentAnimation="True">
+                          <SplineDoubleKeyFrame KeyTime="{StaticResource ControlNormalAnimationDuration}" KeySpline="{StaticResource ControlFastOutSlowInKeySpline}" Value="12" />
+                        </DoubleAnimationUsingKeyFrames>
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobOn" Storyboard.TargetProperty="Height" EnableDependentAnimation="True">
+                          <SplineDoubleKeyFrame KeyTime="{StaticResource ControlNormalAnimationDuration}" KeySpline="{StaticResource ControlFastOutSlowInKeySpline}" Value="12" />
+                        </DoubleAnimationUsingKeyFrames>
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobOff" Storyboard.TargetProperty="Width" EnableDependentAnimation="True">
+                          <SplineDoubleKeyFrame KeyTime="{StaticResource ControlNormalAnimationDuration}" KeySpline="{StaticResource ControlFastOutSlowInKeySpline}" Value="12" />
+                        </DoubleAnimationUsingKeyFrames>
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobOff" Storyboard.TargetProperty="Height" EnableDependentAnimation="True">
+                          <SplineDoubleKeyFrame KeyTime="{StaticResource ControlNormalAnimationDuration}" KeySpline="{StaticResource ControlFastOutSlowInKeySpline}" Value="12" />
+                        </DoubleAnimationUsingKeyFrames>
+                      </Storyboard>
+                    </VisualState>
+                  </VisualStateGroup>
+                  <VisualStateGroup x:Name="ToggleStates">
+                    <VisualStateGroup.Transitions>
+                      <VisualTransition x:Name="DraggingToOnTransition" From="Dragging" To="On" GeneratedDuration="0">
+                        <Storyboard>
+                          <RepositionThemeAnimation TargetName="SwitchKnob" FromHorizontalOffset="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.KnobCurrentToOnOffset}" />
+                          <DoubleAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobBounds" Storyboard.TargetProperty="Opacity">
+                            <LinearDoubleKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" Value="1" />
+                          </DoubleAnimationUsingKeyFrames>
+                          <DoubleAnimationUsingKeyFrames Storyboard.TargetName="OuterBorder" Storyboard.TargetProperty="Opacity">
+                            <LinearDoubleKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" Value="0" />
+                          </DoubleAnimationUsingKeyFrames>
+                          <DoubleAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobOn" Storyboard.TargetProperty="Opacity">
+                            <LinearDoubleKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" Value="1" />
+                          </DoubleAnimationUsingKeyFrames>
+                          <DoubleAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobOff" Storyboard.TargetProperty="Opacity">
+                            <LinearDoubleKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" Value="0" />
+                          </DoubleAnimationUsingKeyFrames>
+                        </Storyboard>
+                      </VisualTransition>
+                      <VisualTransition x:Name="OnToDraggingTransition" From="On" To="Dragging" GeneratedDuration="0">
+                        <Storyboard>
+                          <DoubleAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobBounds" Storyboard.TargetProperty="Opacity">
+                            <LinearDoubleKeyFrame KeyTime="0" Value="1" />
+                          </DoubleAnimationUsingKeyFrames>
+                          <DoubleAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobOn" Storyboard.TargetProperty="Opacity">
+                            <LinearDoubleKeyFrame KeyTime="0" Value="1" />
+                          </DoubleAnimationUsingKeyFrames>
+                          <DoubleAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobOff" Storyboard.TargetProperty="Opacity">
+                            <LinearDoubleKeyFrame KeyTime="0" Value="0" />
+                          </DoubleAnimationUsingKeyFrames>
+                        </Storyboard>
+                      </VisualTransition>
+                      <VisualTransition x:Name="DraggingToOffTransition" From="Dragging" To="Off" GeneratedDuration="0">
+                        <Storyboard>
+                          <RepositionThemeAnimation TargetName="SwitchKnob" FromHorizontalOffset="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.KnobCurrentToOffOffset}" />
+                          <DoubleAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobBounds" Storyboard.TargetProperty="Opacity">
+                            <LinearDoubleKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" Value="0" />
+                          </DoubleAnimationUsingKeyFrames>
+                          <DoubleAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobOn" Storyboard.TargetProperty="Opacity">
+                            <LinearDoubleKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" Value="0" />
+                          </DoubleAnimationUsingKeyFrames>
+                          <DoubleAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobOff" Storyboard.TargetProperty="Opacity">
+                            <LinearDoubleKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" Value="1" />
+                          </DoubleAnimationUsingKeyFrames>
+                        </Storyboard>
+                      </VisualTransition>
+                      <VisualTransition x:Name="OnToOffTransition" From="On" To="Off" GeneratedDuration="0">
+                        <Storyboard>
+                          <RepositionThemeAnimation TargetName="SwitchKnob" FromHorizontalOffset="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.KnobOnToOffOffset}" />
+                        </Storyboard>
+                      </VisualTransition>
+                      <VisualTransition x:Name="OffToOnTransition" From="Off" To="On" GeneratedDuration="0">
+                        <Storyboard>
+                          <RepositionThemeAnimation TargetName="SwitchKnob" FromHorizontalOffset="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.KnobOffToOnOffset}" />
+                          <DoubleAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobBounds" Storyboard.TargetProperty="Opacity">
+                            <LinearDoubleKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" Value="1" />
+                          </DoubleAnimationUsingKeyFrames>
+                          <DoubleAnimationUsingKeyFrames Storyboard.TargetName="OuterBorder" Storyboard.TargetProperty="Opacity">
+                            <LinearDoubleKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" Value="0" />
+                          </DoubleAnimationUsingKeyFrames>
+                          <DoubleAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobOn" Storyboard.TargetProperty="Opacity">
+                            <LinearDoubleKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" Value="1" />
+                          </DoubleAnimationUsingKeyFrames>
+                          <DoubleAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobOff" Storyboard.TargetProperty="Opacity">
+                            <LinearDoubleKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" Value="0" />
+                          </DoubleAnimationUsingKeyFrames>
+                        </Storyboard>
+                      </VisualTransition>
+                    </VisualStateGroup.Transitions>
+                    <VisualState x:Name="Dragging" />
+                    <VisualState x:Name="Off" />
+                    <VisualState x:Name="On">
+                      <Storyboard>
+                        <DoubleAnimation Storyboard.TargetName="KnobTranslateTransform" Storyboard.TargetProperty="X" To="24" Duration="0" />
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobBounds" Storyboard.TargetProperty="Opacity">
+                          <LinearDoubleKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" Value="1" />
+                        </DoubleAnimationUsingKeyFrames>
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="OuterBorder" Storyboard.TargetProperty="Opacity">
+                          <LinearDoubleKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" Value="0" />
+                        </DoubleAnimationUsingKeyFrames>
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobOn" Storyboard.TargetProperty="Opacity">
+                          <LinearDoubleKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" Value="1" />
+                        </DoubleAnimationUsingKeyFrames>
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="SwitchKnobOff" Storyboard.TargetProperty="Opacity">
+                          <LinearDoubleKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" Value="0" />
+                        </DoubleAnimationUsingKeyFrames>
+                      </Storyboard>
+                    </VisualState>
+                  </VisualStateGroup>
+                  <VisualStateGroup x:Name="ContentStates">
+                    <VisualState x:Name="OffContent">
+                      <Storyboard>
+                        <DoubleAnimation Storyboard.TargetName="OffContentPresenter" Storyboard.TargetProperty="Opacity" To="1" Duration="0" />
+                        <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="IsHitTestVisible" Storyboard.TargetName="OffContentPresenter">
+                          <DiscreteObjectKeyFrame KeyTime="0">
+                            <DiscreteObjectKeyFrame.Value>
+                              <x:Boolean>True</x:Boolean>
+                            </DiscreteObjectKeyFrame.Value>
+                          </DiscreteObjectKeyFrame>
+                        </ObjectAnimationUsingKeyFrames>
+                      </Storyboard>
+                    </VisualState>
+                    <VisualState x:Name="OnContent">
+                      <Storyboard>
+                        <DoubleAnimation Storyboard.TargetName="OnContentPresenter" Storyboard.TargetProperty="Opacity" To="1" Duration="0" />
+                        <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="IsHitTestVisible" Storyboard.TargetName="OnContentPresenter">
+                          <DiscreteObjectKeyFrame KeyTime="0">
+                            <DiscreteObjectKeyFrame.Value>
+                              <x:Boolean>True</x:Boolean>
+                            </DiscreteObjectKeyFrame.Value>
+                          </DiscreteObjectKeyFrame>
+                        </ObjectAnimationUsingKeyFrames>
+                      </Storyboard>
+                    </VisualState>
+                  </VisualStateGroup>
+                </VisualStateManager.VisualStateGroups>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <ContentPresenter x:Name="HeaderContentPresenter" x:DeferLoadStrategy="Lazy" Grid.Row="0" Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}" Foreground="{ThemeResource ToggleSwitchHeaderForeground}" IsHitTestVisible="False" Margin="{ThemeResource ToggleSwitchTopHeaderMargin}" TextWrapping="Wrap" VerticalAlignment="Top" Visibility="Collapsed" AutomationProperties.AccessibilityView="Raw" />
+                <Grid Grid.Row="1" HorizontalAlignment="Left" VerticalAlignment="Top">
+                  <Grid.RowDefinitions>
+                    <RowDefinition Height="{ThemeResource ToggleSwitchPreContentMargin}" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="{ThemeResource ToggleSwitchPostContentMargin}" />
+                  </Grid.RowDefinitions>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="12" MaxWidth="12" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <Grid x:Name="SwitchAreaGrid" Grid.RowSpan="3" Grid.ColumnSpan="3" Margin="0,5" CornerRadius="{TemplateBinding CornerRadius}" Control.IsTemplateFocusTarget="True" Background="{ThemeResource ToggleSwitchContainerBackground}" />
+                  <ContentPresenter x:Name="OffContentPresenter" Grid.RowSpan="3" Grid.Column="2" Opacity="0" Foreground="{TemplateBinding Foreground}" IsHitTestVisible="False" Content="{TemplateBinding OffContent}" ContentTemplate="{TemplateBinding OffContentTemplate}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" AutomationProperties.AccessibilityView="Raw" />
+                  <ContentPresenter x:Name="OnContentPresenter" Grid.RowSpan="3" Grid.Column="2" Opacity="0" Foreground="{TemplateBinding Foreground}" IsHitTestVisible="False" Content="{TemplateBinding OnContent}" ContentTemplate="{TemplateBinding OnContentTemplate}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" AutomationProperties.AccessibilityView="Raw" />
+                  <Rectangle x:Name="OuterBorder" Grid.Row="1" Height="24" Width="48" RadiusX="12" RadiusY="12" Fill="{ThemeResource ToggleSwitchFillOff}" Stroke="{ThemeResource ToggleSwitchStrokeOff}" StrokeThickness="{ThemeResource ToggleSwitchOuterBorderStrokeThickness}" />
+                  <Rectangle x:Name="SwitchKnobBounds" Grid.Row="1" Height="24" Width="48" RadiusX="12" RadiusY="12" Fill="{ThemeResource ToggleSwitchFillOn}" Stroke="{ThemeResource ToggleSwitchStrokeOn}" StrokeThickness="{ThemeResource ToggleSwitchOnStrokeThickness}" Opacity="0" />
+                  <Grid x:Name="SwitchKnob" Grid.Row="1" HorizontalAlignment="Left" Width="24" Height="24">
+                    <Border x:Name="SwitchKnobOn" Background="{ThemeResource ToggleSwitchKnobFillOn}" BorderBrush="{ThemeResource ToggleSwitchKnobStrokeOn}" BackgroundSizing="OuterBorderEdge" Width="16" Height="16" CornerRadius="8" Opacity="0" HorizontalAlignment="Center" Margin="0,0,1,0" RenderTransformOrigin="0.5, 0.5">
+                      <Border.RenderTransform>
+                        <CompositeTransform />
+                      </Border.RenderTransform>
+                    </Border>
+                    <Rectangle x:Name="SwitchKnobOff" Fill="{ThemeResource ToggleSwitchKnobFillOff}" Width="16" Height="16" RadiusX="8" RadiusY="8" HorizontalAlignment="Center" Margin="-1,0,0,0" RenderTransformOrigin="0.5, 0.5">
+                      <Rectangle.RenderTransform>
+                        <CompositeTransform />
+                      </Rectangle.RenderTransform>
+                    </Rectangle>
+                    <Grid.RenderTransform>
+                      <TranslateTransform x:Name="KnobTranslateTransform" />
+                    </Grid.RenderTransform>
+                  </Grid>
+                  <Thumb x:Name="SwitchThumb" AutomationProperties.AccessibilityView="Raw" Grid.RowSpan="3" Grid.ColumnSpan="3">
+                    <Thumb.Template>
+                      <ControlTemplate TargetType="Thumb">
+                        <Rectangle Fill="Transparent" />
+                      </ControlTemplate>
+                    </Thumb.Template>
+                  </Thumb>
+                </Grid>
+              </Grid>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+    </Style>
+
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+            <Color x:Key="AcrylicBackgroundFillColorBase">#FFECF4F4</Color>
+            <Color x:Key="AcrylicBackgroundFillColorBaseFallback">#FFE6F0F0</Color>
+            <Color x:Key="AcrylicBackgroundFillColorDefault">#FFF7FBFB</Color>
+            <Color x:Key="AcrylicBackgroundFillColorDefaultFallback">#FFF4F7F9</Color>
+            <Color x:Key="AcrylicBackgroundFillColorDefaultInverse">#FF1F3233</Color>
+            <Color x:Key="AcrylicBackgroundFillColorDefaultInverseFallback">#FF1F3233</Color>
+            <Color x:Key="AcrylicInAppFillColorBase">#FFECF4F4</Color>
+            <Color x:Key="AcrylicInAppFillColorBaseFallback">#FFE6F0F0</Color>
+            <Color x:Key="AcrylicInAppFillColorDefault">#FFF7FBFB</Color>
+            <Color x:Key="AcrylicInAppFillColorDefaultFallback">#FFF4F7F9</Color>
+            <Color x:Key="AcrylicInAppFillColorDefaultInverse">#FF1F3233</Color>
+            <Color x:Key="AcrylicInAppFillColorDefaultInverseFallback">#FF1F3233</Color>
+            <Color x:Key="CardBackgroundFillColorDefault">#B3FCFDFD</Color>
+            <Color x:Key="CardBackgroundFillColorSecondary">#80F4F8F8</Color>
+            <Color x:Key="CardStrokeColorDefaultSolid">#FFE6EFF0</Color>
+            <Color x:Key="ControlFillColorDisabled">#4DF8FAFB</Color>
+            <Color x:Key="ControlFillColorQuarternary">#C2F0F6F6</Color>
+            <Color x:Key="ControlFillColorSecondary">#80F8FAFB</Color>
+            <Color x:Key="ControlFillColorTertiary">#4DF8FAFB</Color>
+            <Color x:Key="LayerFillColorDefault">#80FCFDFD</Color>
+            <Color x:Key="LayerOnMicaBaseAltFillColorDefault">#B3FCFDFD</Color>
+            <Color x:Key="LayerOnMicaBaseAltFillColorTertiary">#FFF8FAFB</Color>
+            <Color x:Key="SolidBackgroundFillColorBase">#FFE8F1F1</Color>
+            <Color x:Key="SolidBackgroundFillColorBaseAlt">#FFC9DDDE</Color>
+            <Color x:Key="SolidBackgroundFillColorQuinary">#FFF5F5FA</Color>
+            <Color x:Key="SolidBackgroundFillColorSecondary">#FFE2EDED</Color>
+            <Color x:Key="SolidBackgroundFillColorTertiary">#FFF0F4F7</Color>
+            <Color x:Key="SolidBackgroundFillColorTransparent">#00F0F6F6</Color>
+            <Color x:Key="SurfaceStrokeColorDefault">#66588F92</Color>
+            <LinearGradientBrush x:Key="AccentButtonBackground" StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0" Color="#FF3FD0F0" /><GradientStop Offset="1" Color="#FF0088A8" /></LinearGradientBrush>
+            <LinearGradientBrush x:Key="AccentButtonBackgroundPointerOver" StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0" Color="#FF66DBF4" /><GradientStop Offset="1" Color="#FF0099BC" /></LinearGradientBrush>
+            <LinearGradientBrush x:Key="AccentButtonBackgroundPressed" StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0" Color="#FF0088A8" /><GradientStop Offset="1" Color="#FF3FD0F0" /></LinearGradientBrush>
+            <SolidColorBrush x:Key="AccentButtonForeground" Color="#FFFFFFFF" />
+            <LinearGradientBrush x:Key="ButtonBackground" StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0" Color="#FFFFFFFF" /><GradientStop Offset="1" Color="#FFD6F0F7" /></LinearGradientBrush>
+            <LinearGradientBrush x:Key="ButtonBackgroundPointerOver" StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0" Color="#FFFFFFFF" /><GradientStop Offset="1" Color="#FFC2E8F3" /></LinearGradientBrush>
+            <LinearGradientBrush x:Key="ButtonBackgroundPressed" StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0" Color="#FFC2E8F3" /><GradientStop Offset="1" Color="#FFE8F7FB" /></LinearGradientBrush>
+            <SolidColorBrush x:Key="ButtonBorderBrush" Color="#FF7CC7DB" />
+            <LinearGradientBrush x:Key="ComboBoxBackground" StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0" Color="#FFFFFFFF" /><GradientStop Offset="1" Color="#FFE6F6FA" /></LinearGradientBrush>
+            <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#FF7CC7DB" />
+            <SolidColorBrush x:Key="TextControlBorderBrush" Color="#FF7CC7DB" />
+            <LinearGradientBrush x:Key="ToggleButtonBackgroundChecked" StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0" Color="#FF3FD0F0" /><GradientStop Offset="1" Color="#FF0088A8" /></LinearGradientBrush>
+            <LinearGradientBrush x:Key="ToggleSwitchFillOn" StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0" Color="#FF3FD0F0" /><GradientStop Offset="1" Color="#FF0088A8" /></LinearGradientBrush>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+            <Color x:Key="AcrylicBackgroundFillColorBase">#FF182728</Color>
+            <Color x:Key="AcrylicBackgroundFillColorBaseFallback">#FF152223</Color>
+            <Color x:Key="AcrylicBackgroundFillColorDefault">#FF213637</Color>
+            <Color x:Key="AcrylicBackgroundFillColorDefaultFallback">#FF213637</Color>
+            <Color x:Key="AcrylicBackgroundFillColorDefaultInverse">#FFFBFDFD</Color>
+            <Color x:Key="AcrylicBackgroundFillColorDefaultInverseFallback">#FFF8FAFB</Color>
+            <Color x:Key="AcrylicInAppFillColorBase">#FF182728</Color>
+            <Color x:Key="AcrylicInAppFillColorBaseFallback">#FF152223</Color>
+            <Color x:Key="AcrylicInAppFillColorDefault">#FF213637</Color>
+            <Color x:Key="AcrylicInAppFillColorDefaultFallback">#FF213637</Color>
+            <Color x:Key="AcrylicInAppFillColorDefaultInverse">#FFFBFDFD</Color>
+            <Color x:Key="AcrylicInAppFillColorDefaultInverseFallback">#FFF8FAFB</Color>
+            <Color x:Key="CardStrokeColorDefaultSolid">#FF152223</Color>
+            <Color x:Key="ControlFillColorInputActive">#B3172526</Color>
+            <Color x:Key="ControlSolidFillColorDefault">#FF345456</Color>
+            <Color x:Key="LayerFillColorDefault">#4C2C4749</Color>
+            <Color x:Key="LayerOnMicaBaseAltFillColorDefault">#732C4749</Color>
+            <Color x:Key="LayerOnMicaBaseAltFillColorTertiary">#FF213637</Color>
+            <Color x:Key="SolidBackgroundFillColorBase">#FF182728</Color>
+            <Color x:Key="SolidBackgroundFillColorBaseAlt">#FF080C0D</Color>
+            <Color x:Key="SolidBackgroundFillColorQuarternary">#FF213637</Color>
+            <Color x:Key="SolidBackgroundFillColorQuinary">#FF263E40</Color>
+            <Color x:Key="SolidBackgroundFillColorSecondary">#FF152223</Color>
+            <Color x:Key="SolidBackgroundFillColorSenary">#FF294345</Color>
+            <Color x:Key="SolidBackgroundFillColorTertiary">#FF1E3132</Color>
+            <Color x:Key="SolidBackgroundFillColorTransparent">#00182728</Color>
+            <Color x:Key="SurfaceStrokeColorDefault">#66588F92</Color>
+            <LinearGradientBrush x:Key="AccentButtonBackground" StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0" Color="#FF3FD0F0" /><GradientStop Offset="1" Color="#FF0088A8" /></LinearGradientBrush>
+            <LinearGradientBrush x:Key="AccentButtonBackgroundPointerOver" StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0" Color="#FF66DBF4" /><GradientStop Offset="1" Color="#FF0099BC" /></LinearGradientBrush>
+            <LinearGradientBrush x:Key="AccentButtonBackgroundPressed" StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0" Color="#FF0088A8" /><GradientStop Offset="1" Color="#FF3FD0F0" /></LinearGradientBrush>
+            <SolidColorBrush x:Key="AccentButtonForeground" Color="#FFFFFFFF" />
+            <LinearGradientBrush x:Key="ButtonBackground" StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0" Color="#FF2B4A55" /><GradientStop Offset="1" Color="#FF173039" /></LinearGradientBrush>
+            <LinearGradientBrush x:Key="ButtonBackgroundPointerOver" StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0" Color="#FF35606E" /><GradientStop Offset="1" Color="#FF1D3E4A" /></LinearGradientBrush>
+            <LinearGradientBrush x:Key="ButtonBackgroundPressed" StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0" Color="#FF173039" /><GradientStop Offset="1" Color="#FF2B4A55" /></LinearGradientBrush>
+            <SolidColorBrush x:Key="ButtonBorderBrush" Color="#FF3F8095" />
+            <LinearGradientBrush x:Key="ComboBoxBackground" StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0" Color="#FF2B4A55" /><GradientStop Offset="1" Color="#FF173039" /></LinearGradientBrush>
+            <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#FF3F8095" />
+            <SolidColorBrush x:Key="TextControlBorderBrush" Color="#FF3F8095" />
+            <LinearGradientBrush x:Key="ToggleButtonBackgroundChecked" StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0" Color="#FF3FD0F0" /><GradientStop Offset="1" Color="#FF0088A8" /></LinearGradientBrush>
+            <LinearGradientBrush x:Key="ToggleSwitchFillOn" StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0" Color="#FF3FD0F0" /><GradientStop Offset="1" Color="#FF0088A8" /></LinearGradientBrush>
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

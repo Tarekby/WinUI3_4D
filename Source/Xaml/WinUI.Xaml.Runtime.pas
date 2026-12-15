@@ -262,6 +262,9 @@ procedure XamlAddHandler(const AElement: IInspectable; const AEventName: string;
 procedure XamlRegisterPage(APage: TXamlPageClass);
 /// Balise du kit AKind (nom local) : objet Delphi créé pour chaque élément
 procedure XamlRegisterKitObject(const AKind: string; AClass: TXamlKitObjectClass);
+/// Retire une balise déclarée par XamlRegisterKitObject (finalization du paquet ou de la
+/// DLL qui l'a déclarée : la classe n'existe plus après son déchargement)
+procedure XamlUnregisterKitObject(const AKind: string);
 /// Propriété attachée du kit AKind (« Type.Propriété ») : appliquée après le chargement
 procedure XamlRegisterKitBehavior(const AKind: string; ABehavior: TXamlKitBehavior);
 /// Navigation native du Frame vers une page WinUI for Delphi
@@ -1030,6 +1033,12 @@ begin
   if GKitObjectClasses = nil then
     GKitObjectClasses := TDictionary<string, TXamlKitObjectClass>.Create;
   GKitObjectClasses.AddOrSetValue(AKind, AClass);
+end;
+
+procedure XamlUnregisterKitObject(const AKind: string);
+begin
+  if GKitObjectClasses <> nil then
+    GKitObjectClasses.Remove(AKind);
 end;
 
 procedure XamlRegisterKitBehavior(const AKind: string; ABehavior: TXamlKitBehavior);

@@ -118,8 +118,9 @@ type
 
   /// Notification Windows (toast) du Windows App SDK. À l'exécution, l'application
   /// s'enregistre auprès du système à la création du composant et se désenregistre
-  /// à sa destruction. OnActivated : clic sur la notification ou sur un bouton
-  /// pendant que l'application tourne.
+  /// à sa destruction. OnActivated : clic sur la notification ou sur un bouton,
+  /// l'application ouverte ou fermée (Windows la lance alors : OnActivated suit le
+  /// chargement de la fiche).
   TWUINotification = class(TComponent)
   private
     FTitle: string;
@@ -175,6 +176,7 @@ implementation
 
 uses
   WinUI.Controls.Base,   // expansion inline de TWUIControl.IsLive (sinon H2443)
+  WinUI.Windowing,
   System.Math,
   System.StrUtils,
   System.IOUtils,
@@ -679,6 +681,7 @@ var
   GNotifHandler: IWUIAppNotificationInvokedHandler;
   GNotifToken: EventRegistrationToken;
   GNotifNextId: Integer;
+  GNotifLaunchDone: Boolean;   // activation par notification du lancement traitée
 
 // Clic sur une notification (thread principal) : « c=<composant>;b=<bouton>;<Argument> »
 procedure NotificationClicked(Arg: string);
@@ -710,6 +713,37 @@ begin
     if N.FId = Id then
       Target := N;
   Target.Activated(Button, Arg);
+end;
+
+// Enregistrement du processus auprès d'AppNotificationManager (une seule fois) :
+// gestionnaire posé avant Register, ordre exigé par le Windows App SDK
+procedure RegisterNotificationProcess;
+var
+  Statics: IWUIAppNotificationManagerStatics;
+  Fac: IInspectable;
+  M: IWUIAppNotificationManager;
+  H: IWUIAppNotificationInvokedHandler;
+  T: EventRegistrationToken;
+begin
+  if GNotifManager <> nil then
+    Exit;
+  WUIBootstrapRuntime;
+  OleCheck(RoGetActivationFactory(TWindowsString(SAppNotificationManager),
+    IWUIAppNotificationManagerStatics, Fac));
+  Statics := Fac as IWUIAppNotificationManagerStatics;
+  M := Statics.get_Default;
+  H := TNotifInvokedHandler.Create(NotificationClicked) as IWUIAppNotificationInvokedHandler;
+  T := M.add_NotificationInvoked(H);
+  try
+    M.Register_;
+  except
+    // pas de gestionnaire orphelin (sinon dupliqué à l'essai suivant)
+    M.remove_NotificationInvoked(T);
+    raise;
+  end;
+  GNotifManager := M;
+  GNotifHandler := H;
+  GNotifToken := T;
 end;
 
 procedure UnregisterNotifications;
@@ -771,38 +805,30 @@ begin
   FButtons.Assign(Value);
 end;
 
-// Composant inscrit (OnActivated) ; enregistrement du processus au premier
+// Composant inscrit (OnActivated) ; enregistrement du processus au premier. Lancé par
+// un clic sur une notification (application fermée) : ce clic est rendu au premier
+// composant inscrit, après le chargement de la fiche
 procedure TWUINotification.EnsureRegistered;
-var
-  Statics: IWUIAppNotificationManagerStatics;
-  Fac: IInspectable;
-  M: IWUIAppNotificationManager;
-  H: IWUIAppNotificationInvokedHandler;
-  T: EventRegistrationToken;
 begin
-  if GNotifManager = nil then
-  begin
-    OleCheck(RoGetActivationFactory(TWindowsString(SAppNotificationManager),
-      IWUIAppNotificationManagerStatics, Fac));
-    Statics := Fac as IWUIAppNotificationManagerStatics;
-    M := Statics.get_Default;
-    H := TNotifInvokedHandler.Create(NotificationClicked) as IWUIAppNotificationInvokedHandler;
-    T := M.add_NotificationInvoked(H);
-    try
-      M.Register_;
-    except
-      // pas de gestionnaire orphelin (sinon dupliqué à l'essai suivant)
-      M.remove_NotificationInvoked(T);
-      raise;
-    end;
-    GNotifManager := M;
-    GNotifHandler := H;
-    GNotifToken := T;
-  end;
+  RegisterNotificationProcess;
   if GNotifs = nil then
     GNotifs := TList<TWUINotification>.Create;
   if not GNotifs.Contains(Self) then
     GNotifs.Add(Self);
+  if not GNotifLaunchDone then
+  begin
+    GNotifLaunchDone := True;
+    var A := WUIGetActivation;
+    if (A.Kind = akNotification) and (A.Arguments <> '') then
+    begin
+      var Arg := A.Arguments;
+      WUIQueueToMain(
+        procedure
+        begin
+          NotificationClicked(Arg);
+        end);
+    end;
+  end;
 end;
 
 function TWUINotification.PayloadXml(const ATitle, AMessage: string): string;
@@ -907,8 +933,11 @@ begin
 end;
 
 initialization
+  // lancement par une notification : WUIGetActivation enregistre d'abord le processus
+  WUIRegisterNotificationsProc := RegisterNotificationProcess;
 
 finalization
+  WUIRegisterNotificationsProc := nil;
   FreeAndNil(GNotifs);
 
 end.

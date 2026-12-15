@@ -76,9 +76,10 @@ La liste complète est dans [CHANGELOG.md](CHANGELOG.md).
 ## La grille de données
 
 `TWUIDataGrid` est une grille liée aux données, complète, faite de contrôles WinUI natifs :
-tri sur plusieurs colonnes, filtre par colonne, regroupement avec groupes repliables, colonnes figées,
+tri sur plusieurs colonnes, filtre par colonne, regroupement sur plusieurs niveaux avec groupes repliables, colonnes figées,
 largeur et ordre des colonnes réglables, saisie en place (texte, dates, références, listes de choix, cases à cocher),
-colonnes en lecture seule, totaux en pied, chargement par pages pour les gros volumes, disposition mémorisée et copie dans le presse-papiers.
+colonnes en lecture seule, totaux en pied, détail dépliable sous la ligne, titres sur deux niveaux, cases de sélection,
+chargement par pages pour les gros volumes, disposition mémorisée et copie dans le presse-papiers.
 Reliez-la à un `TDataSource`, ou par **LiveBindings** avec `TLinkGridToDataSource`.
 
 ![Grille de données](docs/images/datagrid.png)
@@ -224,7 +225,7 @@ Tools\Deploy\deploy-app.ps1 -Project Samples\Xaml\Showcase -Platform Win64 -Zip
 | `Samples\Xaml\Showcase` | Une application XAML complète : navigation, MVVM, dialogues, styles, animations, glisser-déposer |
 | `Samples\Xaml\DataModuleGrid` | Un data module et une fenêtre XAML dont la grille est liée par LiveBindings |
 | `Samples\Xaml\Contacts`, `Navigation`, `Profil`, `VclPages` | Bases du XAML, navigation par pages, MVVM, pages XAML dans une fiche VCL |
-| `Samples\Extensible` | Les composants d'extension (ComboBoxEx compris), au designer et en XAML |
+| `Samples\Extensible` | Les composants d'extension (ComboBoxEx, et ProgressSteps, CodeBox, PasswordStrength et HoldButton dans SignupDemo), au designer et en XAML |
 
 ## Arborescence
 

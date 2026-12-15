@@ -24,6 +24,7 @@ uses
   WinUI.Ext.XamlCombos,
   WinUI.Ext.XamlPickers,
   WinUI.Ext.XamlComboEx,
+  WinUI.Ext.XamlExtras,
   DataGridPage in 'DataGridPage.pas',       // data grid (extension)
   WinUI.Ext.XamlDataGrid,
   MotionPage in 'MotionPage.pas',

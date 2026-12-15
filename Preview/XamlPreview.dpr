@@ -24,12 +24,14 @@ uses
   WinUI.Xaml.CodeGen in '..\Source\Xaml\WinUI.Xaml.CodeGen.pas',
   WinUI.Xaml.Lint in '..\Source\Xaml\WinUI.Xaml.Lint.pas',
   WinUI.Xaml.Runtime in '..\Source\Xaml\WinUI.Xaml.Runtime.pas',
+  WinUI.Xaml.Plugins in '..\Source\Xaml\WinUI.Xaml.Plugins.pas',
   // extensions (Source\Extensible) : balises du kit développées dans l'aperçu
   WinUI.Ext.ComboTags in '..\Source\Extensible\WinUI.Ext.ComboTags.pas',
   WinUI.Ext.PickerTags in '..\Source\Extensible\WinUI.Ext.PickerTags.pas',
   WinUI.Ext.DataGridTags in '..\Source\Extensible\WinUI.Ext.DataGridTags.pas',
   WinUI.Ext.ComboExXaml in '..\Source\Extensible\WinUI.Ext.ComboExXaml.pas',
   WinUI.Ext.ComboExTags in '..\Source\Extensible\WinUI.Ext.ComboExTags.pas',
+  WinUI.Ext.ExtraTags in '..\Source\Extensible\WinUI.Ext.ExtraTags.pas',
   PreviewInspector in 'PreviewInspector.pas',
   PreviewPalette in 'PreviewPalette.pas',
   PreviewUi in 'PreviewUi.pas',
@@ -41,9 +43,13 @@ uses
 // Arguments : [fichier.xaml] [--host <HWND>] (mode incrusté dans RAD Studio)
 //             [--lang EN|FR|DE|JA] (langue de l'IDE ; sinon celle de RAD Studio ou de Windows)
 //             [--test] (accepte les commandes WM_COPYDATA des tests automatisés)
+//             [--plugin <fichier.dll>]… (greffon de balises, en plus des « *XamlPlugin.dll »
+//             placés à côté de l'aperçu : WinUI.Xaml.Plugins)
 var
   XamlArg: string;
   HostArg: HWND;
+  PluginArgs: TArray<string>;
+  PluginErrors: TArray<string>;
 
 procedure ParseArgs;
 begin
@@ -56,6 +62,11 @@ begin
     if SameText(ParamStr(I), '--host') and (I < ParamCount) then
     begin
       HostArg := HWND(StrToInt64Def(ParamStr(I + 1), 0));
+      Inc(I);
+    end
+    else if SameText(ParamStr(I), '--plugin') and (I < ParamCount) then
+    begin
+      PluginArgs := PluginArgs + [ParamStr(I + 1)];
       Inc(I);
     end
     else if SameText(ParamStr(I), '--test') then
@@ -73,8 +84,22 @@ begin
   end;
 end;
 
+// Greffons : balises déclarées hors du kit, avant le premier chargement de XAML
+procedure LoadPlugins;
+var
+  Err: string;
+begin
+  PluginErrors := XamlLoadPluginsIn(ExtractFileDir(ParamStr(0)));
+  for var F in PluginArgs do
+    if not XamlLoadPlugin(F, Err) then
+      PluginErrors := PluginErrors + [Err];
+  for var E in PluginErrors do
+    OutputDebugString(PChar('XamlPreview: ' + E));
+end;
+
 begin
   ParseArgs;
+  LoadPlugins;
   WUIBootstrapInitialize;
   try
     WUIRunXamlApplication(
@@ -83,6 +108,8 @@ begin
         WUIMergeXamlControlsResources;
         try
           Preview := TPreviewWindow.Create(XamlArg, HostArg);
+          if PluginErrors <> nil then
+            Preview.ShowError(XT(sPreviewTitle), string.Join(sLineBreak, PluginErrors));
         except
           on E: Exception do
           begin

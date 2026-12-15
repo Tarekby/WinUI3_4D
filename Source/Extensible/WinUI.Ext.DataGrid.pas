@@ -67,7 +67,8 @@ unit WinUI.Ext.DataGrid;
   survol natifs des lignes restent visibles (pas de fond opaque) ; les en-têtes de
   groupe restent à gauche. Seulement si toutes les colonnes ont une largeur fixe.
   Mise en forme conditionnelle (OnGetCellStyle) : tons du thème Fluent (styles posés
-  par code sur les cellules) ou couleurs fixes ; EmptyText : message de grille vide ;
+  par code sur les cellules) ou couleurs fixes, barres de données (Bar, avec une
+  sous-classe qui répond HasCellBars) ; EmptyText : message de grille vide ;
   Ctrl+C : lignes sélectionnées en texte tabulé.
 
   Tri : clic sur un en-tête (second clic : ordre inverse), Maj+clic : colonne ajoutée
@@ -75,8 +76,12 @@ unit WinUI.Ext.DataGrid;
   retirée du tri. SortKeys, SortOrder (texte 'Champ1;Champ2:D').
   Regroupement (GroupField, menu de l'en-tête) : groupes natifs de la ListView
   (CollectionViewSource groupée, en-têtes de groupe collants), DataSet trié d'abord
-  sur le champ de regroupement ; en-tête : valeur, nombre de lignes, totaux des
-  colonnes (Aggregate). Groupée, la grille lit tout le DataSet (pas de PageSize) et se
+  sur les champs de regroupement ; en-tête : valeur, nombre de lignes, totaux des
+  colonnes (Aggregate). Plusieurs champs ('Client;Statut') : un groupe natif par
+  groupe du dernier niveau ; son en-tête porte aussi, en retrait, une ligne pour
+  chaque niveau au-dessus qui commence avec lui (repliable à son tour : les groupes
+  natifs qu'il contient perdent leurs lignes, leurs en-têtes vides n'ont plus de
+  hauteur). Groupée, la grille lit tout le DataSet (pas de PageSize) et se
   recharge après chaque enregistrement ; pas d'ajout de ligne (AllowInsert).
   Groupes repliables : clic sur l'en-tête (chevron), GroupCollapsed, Collapse/
   ExpandAllGroups. Un groupe replié est une collection vide (observable : la vue
@@ -155,7 +160,9 @@ type
     FAggregate: TWUIGridAggregate;
     FFooterText: string;
     FReadOnly: Boolean;
+    FBand: string;
     procedure SetAggregate(const Value: TWUIGridAggregate);
+    procedure SetBand(const Value: string);
     procedure SetFooterText(const Value: string);
     procedure SetFieldName(const Value: string);
     procedure SetTitle(const Value: string);
@@ -191,6 +198,9 @@ type
     /// Colonne non modifiable, même si la grille l'est (ReadOnly = False) ; un champ
     /// ReadOnly ou un jeu de données non modifiable rendent aussi la colonne non modifiable
     property ReadOnly: Boolean read FReadOnly write FReadOnly default False;
+    /// Bande : titre commun écrit au-dessus du titre de la colonne (titres sur deux
+    /// niveaux) ; les colonnes voisines de même bande partagent une seule bande
+    property Band: string read FBand write SetBand;
   end;
 
   TWUIDataGridColumns = class(TOwnedCollection)
@@ -241,6 +251,10 @@ type
     Background: TColor;
     Bold: Boolean;
     Italic: Boolean;
+    /// Barre de données (grille dont HasCellBars répond True) : longueur de 0 à 1 de la
+    /// cellule (0 : aucune barre), couleur BarTone (ctNormal : accent), derrière le texte
+    Bar: Single;
+    BarTone: TWUIGridCellTone;
   end;
 
   /// Texte du pied d'une colonne : AValue, son total (Null : aucune valeur) ; AText
@@ -252,6 +266,20 @@ type
   /// regroupement, ACount, nombre de lignes ; AText arrive formaté et peut être remplacé
   TWUIDataGridGroupEvent = procedure(Sender: TObject; const AValue: string; ACount: Integer;
     var AText: string) of object;
+
+  /// Groupe d'un niveau de regroupement ; les groupes du dernier niveau sont les
+  /// groupes natifs de la ListView, ceux au-dessus des lignes de leurs en-têtes
+  TWUIGridGroupNode = record
+    Level: Integer;        // 0 : premier champ de GroupField
+    Start, Stop: Integer;  // lignes [Start, Stop[
+    Parent: Integer;       // groupe du niveau au-dessus (-1 : premier niveau)
+    Leaf: Integer;         // groupe natif dont l'en-tête porte sa ligne (son premier)
+    Key: string;           // valeurs depuis le premier niveau (groupes repliés)
+    Head, Info: string;    // en-tête (valeur, nombre de lignes) et totaux
+    Folded: Boolean;
+    Hidden: Boolean;       // un groupe au-dessus est replié
+    Line: IInspectable;    // PropertySet de sa ligne d'en-tête
+  end;
 
   /// Mise en forme d'une cellule pour l'enregistrement courant (AStyle arrive vide)
   TWUIDataGridStyleEvent = procedure(Sender: TObject; Column: TWUIDataGridColumn; Field: TField;
@@ -270,6 +298,23 @@ type
   /// corrigé ; AError <> '' refuse la saisie (message affiché sous la cellule)
   TWUIDataGridValidateEvent = procedure(Sender: TObject; Column: TWUIDataGridColumn; Field: TField;
     var AText: string; var AError: string) of object;
+  /// Détail d'une ligne (RowDetails) : XAML d'un élément (sans xmlns : ajouté), DataSet
+  /// sur l'enregistrement de la ligne ; vide : champs de DetailFields
+  TWUIDataGridDetailEvent = procedure(Sender: TObject; DataSet: TDataSet; var AXaml: string) of object;
+  /// Détail de la ligne ARow affiché (AExpanded) ou masqué
+  TWUIDataGridDetailToggleEvent = procedure(Sender: TObject; ARow: Integer; AExpanded: Boolean) of object;
+  /// Détail d'une ligne dépliée : enregistrement et XAML préparé
+  TWUIGridDetail = record
+    Mark: TBookmark;
+    Xaml: string;
+  end;
+
+  /// Bande des titres sur deux niveaux : colonnes voisines de même Band
+  TWUIGridBand = record
+    Start: Integer;      // première colonne (rang dans la liste de colonnes donnée)
+    Count: Integer;      // nombre de colonnes couvertes
+    Title: string;
+  end;
 
   /// Grille de données (équivalent de TDBGrid), liée à un TDataSource ; lecture seule
   /// par défaut, édition en place si ReadOnly = False
@@ -291,18 +336,19 @@ type
     FRowsIntf: IInterface;               // garde FRows vivant
     FTitleSort: Boolean;
     FSortKeys: TArray<TWUIGridSortKey>;  // tri choisi (sans le champ de regroupement)
-    // regroupement (GroupField) : groupes natifs de la ListView (CollectionViewSource)
-    FGroupField: string;
-    FGroupDesc: Boolean;
+    // regroupement (GroupField) : groupes natifs de la ListView (CollectionViewSource),
+    // un par groupe du dernier niveau ; les niveaux au-dessus : lignes de leurs en-têtes
+    FGroupLevels: TArray<TWUIGridSortKey>;   // champs de regroupement, dans l'ordre
     FGroupSource: Data_ICollectionViewSource;   // nil : liste non groupée
-    FGroupCount: Integer;
-    FGroupStarts: TArray<Integer>;       // première ligne de chaque groupe
-    FGroupKeys, FGroupHeads, FGroupInfos: TArray<string>;   // valeur, en-tête, totaux
+    FGroupCount: Integer;                // groupes natifs
+    FGroupStarts: TArray<Integer>;       // première ligne de chaque groupe natif
     FGroupViews: TArray<Integer>;        // première place de chaque groupe dans la liste affichée
-    FGroupFolded: TArray<Boolean>;
+    FGroupFolded: TArray<Boolean>;       // groupe natif sans lignes (lui ou un groupe au-dessus replié)
     FGroupItems: TArray<IInspectable>;   // lignes de chaque groupe (TWUIGridGroupItems)
     FGroupSets: TArray<IInspectable>;    // PropertySet de chaque groupe (en-tête)
-    FFolded: TStringList;                // valeurs des groupes repliés (gardées d'un rechargement à l'autre)
+    FNodes: TArray<TWUIGridGroupNode>;   // groupes de tous les niveaux, dans l'ordre des lignes
+    FLeafNodes: TArray<Integer>;         // groupe (FNodes) de chaque groupe natif
+    FFolded: TStringList;                // clés des groupes repliés (gardées d'un rechargement à l'autre)
     FAnyFolded: Boolean;
     FOnGetGroupText: TWUIDataGridGroupEvent;
     FLoading: Integer;                   // rechargement en cours
@@ -315,6 +361,7 @@ type
     FStale: Boolean;                     // changement non appliqué (DataSet en saisie)
     FFilterSig: string;                  // filtre du DataSet au dernier rechargement
     FMultiSelect: Boolean;               // sélection étendue (Ctrl / Maj + clic)
+    FCheckBoxes: Boolean;                // MultiSelect : cases à cocher natives (SelectionMode Multiple)
     FSelMarks: TArray<TBookmark>;        // lignes sélectionnées à resélectionner (Reload)
     // densité des lignes
     FCellFontSize: Integer;              // 0 : taille du thème
@@ -351,7 +398,10 @@ type
     // colonnes figées (FrozenColumns) : premières colonnes gardées à gauche pendant le
     // défilement horizontal (décalées du défilement), les autres rognées sous elles
     FFrozenColumns: Integer;
-    FFrozen: Integer;                    // colonnes figées affichées (grille défilant en largeur)
+    FFrozen: Integer;                    // colonnes figées affichées
+    FMinContentWidth: Double;            // colonnes « * » : largeur sous laquelle la grille défile (0 : aucune)
+    FCheckShift: Boolean;                // cases natives des lignes : gardées à gauche au défilement horizontal
+    FOwnMarks: Boolean;                  // détail dépliable : case et repère de sélection dessinés par la grille
     FColLeft: TArray<Double>;            // bord gauche de chaque colonne, puis bord droit de la dernière
     FScrollX: Double;                    // défilement horizontal appliqué aux colonnes figées
     FRowChildCol: TArray<Integer>;       // colonne de chaque enfant d'une ligne (-1 : plusieurs)
@@ -362,6 +412,8 @@ type
     // mise en forme conditionnelle (OnGetCellStyle)
     FOnGetCellStyle: TWUIDataGridStyleEvent;
     FStyled: Boolean;                    // XAML affiché avec les fonds de cellule
+    FBarred: Boolean;                    // … et les barres de données (HasCellBars)
+    FBarStyles: array[TWUIGridCellTone] of IInspectable;  // styles des barres (thème)
     FStyleColors: TList<TColor>;         // couleurs TColor utilisées (index rangé par cellule)
     FStyleBrushes: TArray<IInspectable>; // pinceau de chaque couleur, créé à la demande
     FToneStyles: array[Boolean, TWUIGridCellTone] of IInspectable;  // styles du thème (texte, fond)
@@ -410,6 +462,7 @@ type
     // édition en place (ReadOnly = False)
     FReadOnly: Boolean;
     FEditor: IUIElement;                 // contrôle posé sur la cellule éditée
+    FEditSession: Integer;               // numéro de la saisie ouverte (gestionnaires de son éditeur)
     FEditKind: TWUIGridEditorKind;
     FEditItems: TArray<string>;          // éléments de la liste (gekList)
     FEditRow: Integer;                   // ligne éditée
@@ -433,6 +486,32 @@ type
     FMoreRows: Boolean;                  // enregistrements après la dernière ligne chargée
     FTotal: Integer;                     // RecordCount au dernier chargement / synchro
     FLoadQueued: Boolean;                // page suivante demandée (défilement)
+    // détail dépliable sous les lignes (RowDetails)
+    FRowDetails: Boolean;
+    FDetailFields: string;
+    FDetailSingle: Boolean;
+    FBandSpec: string;                   // Bands : « Titre=Champ;Champ|… »
+    FDetailPad: Integer;                 // place du chevron devant les colonnes (XAML affiché)
+    FBands: TArray<TWUIGridBand>;        // bandes de l'en-tête affiché
+    FBandFirst: Integer;                 // premier élément de bande parmi les enfants de l'en-tête
+    FDetails: TDictionary<string, TWUIGridDetail>;   // lignes dépliées (clé du signet)
+    FDetailClick: RoutedEventHandler;    // clic sur un chevron (partagé, posé à la réalisation)
+    FDetailSwallow: Input_PointerEventHandler;   // pointeur dans un détail : pas pour la ligne
+    FOnGetDetail: TWUIDataGridDetailEvent;
+    FOnDetailToggled: TWUIDataGridDetailToggleEvent;
+    procedure SetRowDetails(const Value: Boolean);
+    procedure SetDetailFields(const Value: string);
+    procedure SetBandSpec(const Value: string);
+    function GetDetailExpanded(ARow: Integer): Boolean;
+    procedure SetDetailExpanded(ARow: Integer; const Value: Boolean);
+    function DetailXamlOf(const AMark: TBookmark): string;
+    function DetailFieldsXaml(DS: TDataSet): string;
+    procedure FillDetail(const ACells: IVector_1__IUIElement; AIndex: Integer);
+    procedure SyncRowMark(const AContainer: IInspectable);
+    procedure SyncRowMarks;
+    procedure RefreshDetails;
+    procedure RefillDetailRows(const AKeys: TArray<string>);
+    procedure DetailClicked(const Args: IRoutedEventArgs);
     function LoadRows(AUntil: Integer; AUntilCurrent: Boolean): Integer;
     procedure SetPageSize(const Value: Integer);
     function ToggleCell(ARow, ACol: Integer): Boolean;
@@ -462,12 +541,10 @@ type
     procedure SetDataSource(const Value: TDataSource);
     procedure SetColumns(const Value: TWUIDataGridColumns);
     function GetDataSet: TDataSet;
-    function ShownColumns: TArray<TWUIDataGridColumn>;
     procedure BuildAutoColumns;
+    function BuildShownColumns: TArray<TWUIDataGridColumn>;
     function ColumnsXaml(Standalone: Boolean): string;
     function FontXaml: string;
-    function ListView: IInspectable;
-    function HeaderPanel: IPanel;
     function RowVector: Winapi.CommonTypes.IVector_1__IInspectable;
     function ShownFields(const DS: TDataSet): TArray<TField>;
     procedure FillRow(ARows: TObject; AIndex: Integer; const DS: TDataSet; const Fields: TArray<TField>);
@@ -496,6 +573,7 @@ type
     procedure SetRowIndex(const Value: Integer);
     function RowHeight: Integer;
     procedure SetMultiSelect(const Value: Boolean);
+    procedure SetCheckBoxes(const Value: Boolean);
     procedure SetCellFontSize(const Value: Integer);
     procedure SetCellHeight(const Value: Integer);
     procedure SetCellPadding(const Value: Integer);
@@ -504,9 +582,11 @@ type
     procedure SetGridLines(const Value: Boolean);
     procedure SetFrozenColumns(const Value: Integer);
     procedure ScrollChanged(AOffset: Double);
+    procedure StarColumnsArranged;
     procedure ApplyFreeze;
     procedure FreezePanel(const APanel: IPanel);
-    procedure FreezeRow(const ARoot: IUIElement; AForce: Boolean);
+    procedure FreezeRow(const AContainer, ARoot: IUIElement; AForce: Boolean);
+    function TracksScroll: Boolean;
     procedure EnsureColumnVisible(ACol: Integer);
     procedure SetTextHints(const Value: Boolean);
     procedure SetShowHeader(const Value: Boolean);
@@ -528,23 +608,21 @@ type
     procedure GripDone(ACol: Integer);
     procedure ApplyColumnWidth(ACol, AWidth: Integer);
     function FitWidth(ACol: Integer): Integer;
-    function MeasureText(const AText: string; ABold: Boolean): Double;
-    function PackStyle(const AStyle: TWUIGridCellStyle): Cardinal;
+    function FieldWidth(AField: TField; var AMeasure: Boolean): Integer;
+    function PackStyle(const AStyle: TWUIGridCellStyle): UInt64;
     function StyleBrush(AIndex: Integer): IInspectable;
     function ToneStyle(ABack: Boolean; ATone: TWUIGridCellTone): IInspectable;
-    procedure ApplyCellStyle(const ACell, ABack: IUIElement; AText: Boolean; AStyle: Cardinal);
+    function BarStyle(ATone: TWUIGridCellTone): IInspectable;
+    procedure ApplyCellStyle(const ACell, ABack: IUIElement; AText: Boolean; AStyle: UInt64);
     procedure SetOnGetCellStyle(const Value: TWUIDataGridStyleEvent);
     procedure SetEmptyText(const Value: string);
     procedure UpdateEmpty;
     function CellCopyText(ARow, ACol: Integer): string;
     procedure SetColumnFilter(const Value: Boolean);
     procedure GridFilterRecord(DataSet: TDataSet; var Accept: Boolean);
-    procedure ApplyFilters;
     procedure Unhook(ARefilter: Boolean);
     procedure UpdateFilterIcons;
     function FilterOf(const AFieldName: string): TObject;
-    function DistinctValues(const AFieldName: string): TArray<string>;
-    procedure ShowFilterMenu(ACol: Integer);
     function FilterButtonProc(ACol: Integer): TProc;
     procedure CaptureFlySelection;
     procedure FillFlyList(const ASearch: string);
@@ -564,7 +642,6 @@ type
     procedure HeaderDrop(const E: IDragEventArgs);
     procedure ShowMoveMark(AX: Double);
     procedure MoveShown(AFrom, ASlot: Integer);
-    procedure LayoutChanged;
     procedure SaveDefaultLayout;
     function GetLayout: string;
     procedure SetLayout(const Value: string);
@@ -575,7 +652,10 @@ type
     function GetSortDesc: Boolean;
     function GetSortOrder: string;
     procedure SetSortOrder(const Value: string);
+    function GetGroupField: string;
     procedure SetGroupField(const Value: string);
+    function GetGroupDesc: Boolean;
+    procedure SetGroupLevels(const ALevels: TArray<TWUIGridSortKey>);
     function GroupHeadText(F: TField; const AKey: string; ACount: Integer): string;
     procedure ShowGroups(AGrouped: Boolean);
     procedure UpdateGroupViews;
@@ -583,7 +663,11 @@ type
     function ViewIndex(ARow: Integer): Integer;
     function RowOfView(AView: Integer): Integer;
     function RowContainer(ARow: Integer): IDependencyObject;
-    function GroupOfElement(const AElement: IInspectable): Integer;
+    function NodeOfElement(const AElement: IInspectable): Integer;
+    procedure UpdateNodes(AFrom, ATo: Integer);
+    procedure ApplyFolded(AFrom, ATo: Integer);
+    procedure SetAllCollapsed(const Value: Boolean);
+    procedure RevealRow(ARow: Integer);
     function GetGroupCollapsed(AIndex: Integer): Boolean;
     procedure SetGroupCollapsed(AIndex: Integer; const Value: Boolean);
     function IsRowSelected(AIndex: Integer): Boolean;
@@ -602,6 +686,76 @@ type
     procedure DataLayoutChanged;
     procedure DataRecordChanged;
     procedure ColumnsChanged;
+    // --- points d'extension (grilles dérivées, dépôts d'extensions) ---------------
+    /// Colonnes affichées, dans l'ordre du XAML (index = Grid.Column). Ne refait pas
+    /// les colonnes automatiques : les objets rendus restent valides jusqu'au prochain
+    /// XAML de la grille (changement de colonnes, de champs ou de DataSet)
+    function ShownColumns: TArray<TWUIDataGridColumn>;
+    /// ListView des lignes et Grid des en-têtes (nil / exception sans élément natif)
+    function ListView: IInspectable;
+    function HeaderPanel: IPanel;
+    /// Bouton entonnoir de la colonne affichée ACol (nil sans ColumnFilter)
+    function FilterButton(ACol: Integer): IUIElement;
+    /// Réapplique les filtres (OnFilterRecord accroché, DataSet refiltré, lignes relues)
+    procedure ApplyFilters;
+    /// Valeurs (DisplayText) distinctes d'un champ, celles masquées par son propre filtre comprises
+    function DistinctValues(const AFieldName: string): TArray<string>;
+    /// Menu du bouton entonnoir de la colonne affichée ACol (par défaut : liste de valeurs)
+    procedure ShowFilterMenu(ACol: Integer); virtual;
+    /// True : un filtre propre à la grille dérivée est actif (AcceptRecord appelé)
+    function HasExtraFilter: Boolean; virtual;
+    /// Filtre propre à la grille dérivée, après les filtres de valeurs (enregistrement courant de DataSet)
+    function AcceptRecord(DataSet: TDataSet): Boolean; virtual;
+    /// Entonnoir à l'accent : colonne filtrée (par défaut : filtre de valeurs posé)
+    function ColumnFiltered(const AFieldName: string): Boolean; virtual;
+    /// Rangées ajoutées sous les titres : éléments XAML de l'en-tête placés en
+    /// Grid.Row="1" et Grid.Column = colonne affichée (suivent largeurs et colonnes figées)
+    procedure WriteHeaderExtras(SB: TStringBuilder); virtual;
+    /// WriteHeaderExtras dépend des champs du DataSet (type…) : avec des colonnes
+    /// déclarées, l'en-tête est refait à l'ouverture des données (False par défaut)
+    function HeaderExtrasUseFields: Boolean; virtual;
+    /// Éléments de WriteHeaderExtras créés : enfants de AHeader à partir de AFirstChild
+    procedure HeaderExtrasAttached(const AHeader: IPanel; AFirstChild: Integer); virtual;
+    /// Cellules d'une ligne remplies (ligne réalisée ou recyclée) : ACells = enfants du
+    /// modèle de ligne, cellule de la colonne affichée I à l'index I
+    procedure CellsFilled(ARow: Integer; const ACells: IPanel); virtual;
+    /// Parcours du DataSet par une grille dérivée (valeurs d'une colonne, statistiques…) :
+    /// contrôles coupés et événements du DataSet ignorés jusqu'à EndDataScan, sans
+    /// rechargement ; le curseur est à remettre par l'appelant (signet)
+    procedure BeginDataScan;
+    procedure EndDataScan;
+    /// Lignes sélectionnées changées (clic, case, Ctrl + A, SelectAll, ClearSelection,
+    /// lignes relues) ; rien par défaut (OnChange garde ses appels habituels)
+    procedure SelectionChanged; virtual;
+    /// Largeur minimale (DIP) d'une colonne automatique du champ AField, en plus de
+    /// celle des données et du titre (ex. place d'un éditeur sous le titre) ; 0 par défaut
+    function MinAutoWidth(AField: TField): Integer; virtual;
+    /// Ctrl+V hors saisie : coller le presse-papiers ; False : rien fait (par défaut)
+    function PasteFromClipboard: Boolean; virtual;
+    /// Disposition réglée par l'utilisateur (largeur, ordre, colonnes affichées, tri,
+    /// groupes, colonnes figées) ; appelle OnLayoutChanged
+    procedure LayoutChanged; virtual;
+    /// Mise en forme des cellules : True si OnGetCellStyle est affecté ; une sous-classe
+    /// qui a ses propres règles répond True (fonds de cellule ajoutés au modèle de ligne)
+    function HasCellStyles: Boolean; virtual;
+    /// Barres de données (TWUIGridCellStyle.Bar) dans le modèle de ligne ; False par défaut
+    function HasCellBars: Boolean; virtual;
+    /// Mise en forme d'une cellule de l'enregistrement courant (AStyle arrive vide) ; par
+    /// défaut : OnGetCellStyle
+    procedure GetCellStyle(Column: TWUIDataGridColumn; Field: TField; var AStyle: TWUIGridCellStyle); virtual;
+    /// Règles de mise en forme changées : modèle de ligne refait si HasCellStyles ou
+    /// HasCellBars a changé, sinon lignes relues
+    procedure CellStylesChanged;
+    /// Avant la relecture de toutes les lignes (Reload) : préparer ce que FillRow
+    /// utilisera (ex. statistiques d'une mise en forme, par BeginDataScan) ; rien par défaut
+    procedure RowsReloading; virtual;
+    /// Largeur (DIP) d'un texte à la police des cellules (ABold : demi-gras, comme les
+    /// titres), mesurée par WinUI : à l'exécution seulement
+    function MeasureText(const AText: string; ABold: Boolean): Double;
+    /// Détail de l'enregistrement courant de DataSet (RowDetails) : XAML d'un élément,
+    /// sans xmlns (ajouté). Par défaut : OnGetDetail, sinon les champs de DetailFields.
+    /// Appelé au dépliage et après un rechargement, jamais pendant le remplissage des lignes
+    function GetDetailXaml(DataSet: TDataSet): string; virtual;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -623,18 +777,30 @@ type
     /// Tri en texte, comme IndexFieldNames : 'Champ1;Champ2:D' (:D : décroissant) ;
     /// affecté avant l'ouverture du DataSet : appliqué à son ouverture
     property SortOrder: string read GetSortOrder write SetSortOrder;
-    /// Regroupe les lignes sur ce champ ('' : plus de groupes) ; ADescending : ordre
-    /// des groupes
+    /// Regroupe les lignes sur ce seul champ ('' : plus de groupes) ; ADescending :
+    /// ordre des groupes
     procedure GroupBy(const AFieldName: string; ADescending: Boolean = False);
-    /// Groupes dans l'ordre décroissant
-    property GroupDescending: Boolean read FGroupDesc;
-    /// Nombre de groupes affichés (0 : liste non groupée)
+    /// Champ ajouté sous les niveaux de regroupement (déjà présent : son ordre changé)
+    procedure AddGroupLevel(const AFieldName: string; ADescending: Boolean = False);
+    procedure RemoveGroupLevel(const AFieldName: string);
+    /// Niveau du champ dans le regroupement (-1 : absent)
+    function GroupLevelOf(const AFieldName: string): Integer;
+    /// Champs de regroupement dans l'ordre, chacun avec l'ordre de ses groupes
+    property GroupLevels: TArray<TWUIGridSortKey> read FGroupLevels;
+    /// Groupes du premier niveau dans l'ordre décroissant
+    property GroupDescending: Boolean read GetGroupDesc;
+    /// Nombre de groupes natifs, ceux du dernier niveau (0 : liste non groupée)
     property GroupCount: Integer read FGroupCount;
-    /// Groupe de la ligne ARow (-1 : liste non groupée)
+    /// Groupe natif de la ligne ARow (-1 : liste non groupée)
     function GroupOfRow(ARow: Integer): Integer;
-    /// Groupe replié (lignes masquées, en-tête gardé) ; aussi par un clic sur son
-    /// en-tête. Gardé d'un rechargement à l'autre (par valeur du groupe)
+    /// Groupe natif replié (lignes masquées, en-tête gardé) ; aussi par un clic sur son
+    /// en-tête. Gardé d'un rechargement à l'autre (par valeurs du groupe)
     property GroupCollapsed[AIndex: Integer]: Boolean read GetGroupCollapsed write SetGroupCollapsed;
+    /// Groupes de tous les niveaux, dans l'ordre des lignes (un niveau : les groupes natifs)
+    property GroupNodes: TArray<TWUIGridGroupNode> read FNodes;
+    /// Groupe d'un niveau quelconque replié ou déplié (index dans GroupNodes)
+    procedure SetNodeCollapsed(ANode: Integer; const Value: Boolean);
+    /// Tous les groupes, de tous les niveaux
     procedure CollapseAllGroups;
     procedure ExpandAllGroups;
     /// Colonne modifiable : texte (ckText), champ modifiable, ni calculé ni de référence
@@ -687,7 +853,7 @@ type
     /// Retire le filtre de la colonne
     procedure ClearFilter(AColumn: TWUIDataGridColumn);
     /// Retire tous les filtres de colonne
-    procedure ClearFilters;
+    procedure ClearFilters; virtual;
     /// La colonne a un filtre
     function Filtered(AColumn: TWUIDataGridColumn): Boolean;
     /// Valeurs retenues par le filtre de la colonne (vide : pas de filtre)
@@ -715,8 +881,16 @@ type
     /// non trié ni filtré, la ligne I est l'enregistrement RecNo = I + 1. Le curseur du
     /// DataSet reste sur la ligne active (RowIndex).
     function SelectedRows: TArray<Integer>;
+    /// Colonne (index dans les colonnes affichées) de la cellule en saisie, sinon de la
+    /// dernière cellule cliquée de la ligne active (grille modifiable ou OnCellClick) ;
+    /// -1 : aucune
+    function CellColumn: Integer;
     /// Sélectionne toutes les lignes (MultiSelect)
     procedure SelectAll;
+    /// Désélectionne toutes les lignes (MultiSelect) ; le curseur ne bouge pas
+    procedure ClearSelection;
+    /// Signet de l'enregistrement de la ligne AIndex (nil hors des lignes), à ne pas libérer
+    function RowBookmark(AIndex: Integer): TBookmark;
     /// Nombre de lignes sélectionnées
     property SelCount: Integer read GetSelCount;
     /// Lignes du glisser en cours (DragRows), par ordre d'affichage : à lire dans
@@ -726,11 +900,30 @@ type
     /// souris sur la moitié haute d'une ligne : avant elle ; sur la moitié basse :
     /// après) ; RowCount : après la dernière ligne (ou grille vide)
     property DropRow: Integer read FDropRow;
+    /// Détail de la ligne ARow affiché (RowDetails) ; aussi par son chevron et par les
+    /// flèches Droite / Gauche. Gardé d'un rechargement à l'autre (par enregistrement)
+    property DetailExpanded[ARow: Integer]: Boolean read GetDetailExpanded write SetDetailExpanded;
+    /// Détail de toutes les lignes chargées affiché, ou d'aucune
+    procedure ExpandAllDetails;
+    procedure CollapseAllDetails;
+    /// Bandes de ACols (titres sur deux niveaux) : colonnes voisines de même Band ;
+    /// ASplitAt > 0 : aucune bande ne franchit cette colonne (colonnes figées)
+    function BandsOf(const ACols: TArray<TWUIDataGridColumn>; ASplitAt: Integer = 0): TArray<TWUIGridBand>;
+    /// Bande d'une colonne : sa propriété Band, sinon celle de son champ dans Bands
+    function ColumnBand(ACol: TWUIDataGridColumn): string;
+    /// Détails à refaire (données changées hors de la grille, règles du détail changées)
+    procedure RefreshDetailXaml;
+    /// Nombre de lignes dépliées (détail affiché)
+    function ExpandedDetailCount: Integer;
   published
     /// Colonnes affichées ; vide : tous les champs visibles du DataSet
     property Columns: TWUIDataGridColumns read FColumns write SetColumns;
     /// Sélection de plusieurs lignes (Ctrl / Maj + clic), comme TListView.MultiSelect
     property MultiSelect: Boolean read FMultiSelect write SetMultiSelect default False;
+    /// Avec MultiSelect : une case à cocher native par ligne (un clic coche ou décoche
+    /// la ligne sans toucher aux autres), comme la sélection multiple des listes WinUI ;
+    /// la ligne active (curseur du DataSet) n'est pas cochée d'office
+    property CheckBoxes: Boolean read FCheckBoxes write SetCheckBoxes default False;
     /// Taille de police des en-têtes et des cellules ; 0 : taille du thème
     property CellFontSize: Integer read FCellFontSize write SetCellFontSize default 0;
     /// Hauteur minimale des lignes ; 0 : 36 (28 en mode compact)
@@ -769,9 +962,10 @@ type
     /// Clic sur un en-tête : tri du DataSet (sauf si OnTitleClick est affecté) ;
     /// Maj+clic : colonne ajoutée au tri, Ctrl+clic : colonne retirée du tri
     property TitleSort: Boolean read FTitleSort write FTitleSort default True;
-    /// Champ de regroupement : lignes en groupes natifs (en-tête par valeur, nombre de
-    /// lignes et totaux des colonnes Aggregate) ; '' : pas de groupes
-    property GroupField: string read FGroupField write SetGroupField;
+    /// Champs de regroupement, comme SortOrder ('Client;Statut:D') : lignes en groupes
+    /// natifs (en-tête par valeur, nombre de lignes et totaux des colonnes Aggregate),
+    /// un niveau par champ ; '' : pas de groupes
+    property GroupField: string read GetGroupField write SetGroupField;
     /// Texte de l'en-tête d'un groupe
     property OnGetGroupText: TWUIDataGridGroupEvent read FOnGetGroupText write FOnGetGroupText;
     /// Ligne sélectionnée par l'utilisateur
@@ -829,6 +1023,22 @@ type
     property AllowDelete: Boolean read FAllowDelete write FAllowDelete default False;
     /// Suppression confirmée par un dialogue
     property ConfirmDelete: Boolean read FConfirmDelete write FConfirmDelete default True;
+    /// Détail dépliable sous chaque ligne : chevron devant la ligne (ou Droite / Gauche),
+    /// contenu par OnGetDetail ou DetailFields
+    property RowDetails: Boolean read FRowDetails write SetRowDetails default False;
+    /// Champs du détail par défaut, séparés par « ; » (libellé : DisplayLabel, valeur :
+    /// DisplayText) ; vide : champs visibles absents des colonnes (tous s'il n'y en a pas)
+    property DetailFields: string read FDetailFields write SetDetailFields;
+    /// Un seul détail ouvert à la fois
+    property DetailSingle: Boolean read FDetailSingle write FDetailSingle default False;
+    /// Titres sur deux niveaux pour des champs, colonnes automatiques comprises :
+    /// « Titre=Champ;Champ|Titre=Champ… » (ex. « Dates=Issued;Due|Customer=Customer;City ») ;
+    /// la propriété Band d'une colonne l'emporte
+    property Bands: string read FBandSpec write SetBandSpec;
+    /// Contenu du détail en XAML (sinon DetailFields)
+    property OnGetDetail: TWUIDataGridDetailEvent read FOnGetDetail write FOnGetDetail;
+    /// Détail d'une ligne affiché ou masqué (chevron, clavier ou code)
+    property OnDetailToggled: TWUIDataGridDetailToggleEvent read FOnDetailToggled write FOnDetailToggled;
   end;
 
 implementation
@@ -972,6 +1182,16 @@ const
     FR: 'Grouper par cette colonne';
     DE: 'Nach dieser Spalte gruppieren';
     JA: 'この列でグループ化');
+  SGroupAdd: TXamlText = (
+    EN: 'Add to grouping';
+    FR: 'Ajouter au regroupement';
+    DE: 'Zur Gruppierung hinzufügen';
+    JA: 'グループ化に追加');
+  SGroupRemove: TXamlText = (
+    EN: 'Remove from grouping';
+    FR: 'Retirer du regroupement';
+    DE: 'Aus der Gruppierung entfernen';
+    JA: 'グループ化から削除');
   SUngroup: TXamlText = (
     EN: 'Ungroup';
     FR: 'Ne plus grouper';
@@ -987,6 +1207,16 @@ const
     FR: 'Déplier tous les groupes';
     DE: 'Alle Gruppen aufklappen';
     JA: 'すべてのグループを展開');
+  SExpandDetails: TXamlText = (
+    EN: 'Expand all details';
+    FR: 'Déplier tous les détails';
+    DE: 'Alle Details aufklappen';
+    JA: 'すべての詳細を展開');
+  SCollapseDetails: TXamlText = (
+    EN: 'Collapse all details';
+    FR: 'Replier tous les détails';
+    DE: 'Alle Details zuklappen';
+    JA: 'すべての詳細を折りたたむ');
   SFreezeTo: TXamlText = (
     EN: 'Freeze up to this column';
     FR: 'Figer jusqu''à cette colonne';
@@ -1008,6 +1238,21 @@ const
     FR: 'Aucune donnée';
     DE: 'Keine Daten';
     JA: 'データがありません');
+  SShowDetail: TXamlText = (
+    EN: 'Show details';
+    FR: 'Afficher le détail';
+    DE: 'Details anzeigen';
+    JA: '詳細を表示');
+  SHideDetail: TXamlText = (
+    EN: 'Hide details';
+    FR: 'Masquer le détail';
+    DE: 'Details ausblenden';
+    JA: '詳細を非表示');
+  SDetailError: TXamlText = (
+    EN: 'Details unavailable: %s';
+    FR: 'Détail indisponible : %s';
+    DE: 'Details nicht verfügbar: %s';
+    JA: '詳細を表示できません: %s');
   SDesignEmpty: TXamlText = (
     EN: 'TWUIDataGrid: DataSource / Columns';
     FR: 'TWUIDataGrid : DataSource / Columns';
@@ -1027,6 +1272,9 @@ const
   ToneTextBrush: array[TWUIGridCellTone] of string = ('',
     'AccentTextFillColorPrimaryBrush', 'SystemFillColorSuccessBrush', 'SystemFillColorCautionBrush',
     'SystemFillColorCriticalBrush', 'TextFillColorSecondaryBrush');
+  ToneBarBrush: array[TWUIGridCellTone] of string = ('AccentFillColorDefaultBrush',
+    'AccentFillColorDefaultBrush', 'SystemFillColorSuccessBrush', 'SystemFillColorCautionBrush',
+    'SystemFillColorCriticalBrush', 'TextFillColorTertiaryBrush');
   ToneBackBrush: array[TWUIGridCellTone] of string = ('',
     'SystemFillColorAttentionBackgroundBrush', 'SystemFillColorSuccessBackgroundBrush',
     'SystemFillColorCautionBackgroundBrush', 'SystemFillColorCriticalBackgroundBrush',
@@ -1085,7 +1333,7 @@ type
     FCount: Integer;
     FCols: Integer;
     FTexts: TArray<string>;           // [ligne * FCols + colonne]
-    FStyles: TArray<Cardinal>;        // idem : mise en forme rangée (OnGetCellStyle), 0 : aucune
+    FStyles: TArray<UInt64>;          // idem : mise en forme rangée (OnGetCellStyle), 0 : aucune
     FImages: TArray<IInspectable>;    // idem, colonnes ckImage seulement (sinon vide)
     FHints: TArray<string>;
     FItems: TArray<IInspectable>;     // objets de ligne, créés à la demande
@@ -1217,6 +1465,7 @@ type
   end;
 
 function AggregateText(F: TField; AKind: TWUIGridAggregate; const AValue: Variant): string; forward;
+function ParseSortOrder(const S: string): TArray<TWUIGridSortKey>; forward;
 
 procedure TWUIGridThumbDeltaHandler.Invoke(sender: IInspectable; e: Primitives_IDragDeltaEventArgs);
 begin
@@ -1873,6 +2122,14 @@ begin
   Changed(False);
 end;
 
+procedure TWUIDataGridColumn.SetBand(const Value: string);
+begin
+  if FBand = Value then
+    Exit;
+  FBand := Value;
+  Changed(False);
+end;
+
 procedure TWUIDataGridColumn.SetPickList(const Value: TStrings);
 begin
   FPickList.Assign(Value);
@@ -1891,6 +2148,7 @@ begin
     FAggregate := TWUIDataGridColumn(Source).FAggregate;
     FFooterText := TWUIDataGridColumn(Source).FFooterText;
     FReadOnly := TWUIDataGridColumn(Source).FReadOnly;
+    FBand := TWUIDataGridColumn(Source).FBand;
     FPickList.Assign(TWUIDataGridColumn(Source).FPickList);
     Changed(False);
   end
@@ -2073,6 +2331,7 @@ begin
   FConfirmDelete := True;
   FTapRow := -1;
   FTapCol := -1;
+  FDetails := TDictionary<string, TWUIGridDetail>.Create;
   SetBounds(0, 0, 480, 240);
 end;
 
@@ -2096,6 +2355,7 @@ begin
   FreeAndNil(FAutoOrder);
   FreeAndNil(FAutoHidden);
   FreeAndNil(FFolded);
+  FreeAndNil(FDetails);
   FreeAndNil(FColumns);
   inherited;
 end;
@@ -2165,7 +2425,11 @@ var
   DS: TDataSet;
   W: Integer;
   List: TList<TField>;
+  Measure: Boolean;
 begin
+  // exécution (WinUI démarré) : titre et texte type mesurés par WinUI ; conception ou
+  // XAML écrit sans WinUI : estimation au nombre de caractères
+  Measure := not (csDesigning in ComponentState) and (WUIXamlRunning or WUIIslandsReady);
   FAutoColumns.BeginUpdate;
   List := TList<TField>.Create;
   try
@@ -2186,8 +2450,7 @@ begin
     for var F in List do
       begin
         if not FAutoWidths.TryGetValue(F.FieldName, W) then
-          // assez large pour les données et pour le titre (en gras)
-          W := EnsureRange(Max(F.DisplayWidth * 7 + 16, Length(F.DisplayLabel) * 8 + 2 * FCellPadding + 12), 60, 320);
+          W := Max(FieldWidth(F, Measure), MinAutoWidth(F));
         with FAutoColumns.Add do
         begin
           FFieldName := F.FieldName;
@@ -2205,6 +2468,18 @@ begin
   end;
 end;
 
+// Colonnes affichées, colonnes automatiques refaites d'après les champs du DataSet :
+// seulement pour un nouveau XAML (FShown) ou le dessin en conception. Les objets de
+// FAutoColumns sont libérés, FShown et toute référence gardée deviennent invalides
+function TWUIDataGrid.BuildShownColumns: TArray<TWUIDataGridColumn>;
+begin
+  if FColumns.Count = 0 then
+    BuildAutoColumns;
+  Result := ShownColumns;
+end;
+
+// Colonnes affichées, sans refaire les colonnes automatiques (pas encore faites : elles
+// le sont ici une fois)
 function TWUIDataGrid.ShownColumns: TArray<TWUIDataGridColumn>;
 var
   Source: TWUIDataGridColumns;
@@ -2214,13 +2489,18 @@ begin
     Source := FColumns
   else
   begin
-    BuildAutoColumns;
+    if FAutoColumns.Count = 0 then
+      BuildAutoColumns;
     Source := FAutoColumns;
   end;
   for var I := 0 to Source.Count - 1 do
     if Source[I].Visible then
       Result := Result + [Source[I]];
 end;
+
+const
+  // largeur minimale d'une colonne « * » (sous la somme des minimums, la grille défile)
+  StarMinWidth = 100;
 
 function TWUIDataGrid.RowHeight: Integer;
 begin
@@ -2238,16 +2518,12 @@ begin
 end;
 
 procedure TWUIDataGrid.WriteXamlAttributes(SB: TStringBuilder);
-var
-  AllFixed: Boolean;
 begin
-  FShown := ShownColumns;
-  AllFixed := Length(FShown) > 0;
-  for var Col in FShown do
-    AllFixed := AllFixed and (Col.Width > 0);
-  // colonnes toutes en pixels : défilement horizontal ; sinon la largeur est imposée
-  // (les colonnes à 0 se partagent la place)
-  if AllFixed then
+  FShown := BuildShownColumns;
+  // défilement horizontal : colonnes en pixels plus larges que la grille ; avec des
+  // colonnes « * » (largeur 0, se partagent la place), sous leur largeur minimale
+  // (largeur du contenu imposée : PeerCreated)
+  if Length(FShown) > 0 then
   begin
     Attr(SB, 'HorizontalScrollMode', 'Enabled');
     Attr(SB, 'HorizontalScrollBarVisibility', 'Auto');
@@ -2259,17 +2535,20 @@ begin
   end;
   Attr(SB, 'VerticalScrollMode', 'Disabled');
   Attr(SB, 'VerticalScrollBarVisibility', 'Disabled');
-  // colonnes figées : seulement si la grille défile en largeur (colonnes en pixels) ;
-  // la dernière colonne ne l'est jamais (il resterait rien à faire défiler)
-  FFrozen := 0;
-  if AllFixed then
-    FFrozen := EnsureRange(FFrozenColumns, 0, Length(FShown) - 1);
+  // colonnes figées : la dernière colonne ne l'est jamais (il resterait rien à faire
+  // défiler)
+  FFrozen := EnsureRange(FFrozenColumns, 0, Max(0, Length(FShown) - 1));
+  // positions des colonnes ; colonnes « * » : largeur minimale, puis largeur réelle
+  // après chaque mise en page (StarColumnsArranged)
   SetLength(FColLeft, Length(FShown) + 1);
   var X: Double := 0;
   for var I := 0 to High(FShown) do
   begin
     FColLeft[I] := X;
-    X := X + Max(0, FShown[I].Width);
+    if FShown[I].Width > 0 then
+      X := X + FShown[I].Width
+    else
+      X := X + StarMinWidth;
   end;
   FColLeft[Length(FShown)] := X;
   FScrollX := 0;
@@ -2305,7 +2584,7 @@ begin
         SB.Append('<ColumnDefinition Width="').Append(Col.Width).Append('"/>')
       else
       begin
-        SB.Append('<ColumnDefinition Width="*" MinWidth="60"/>');
+        SB.Append('<ColumnDefinition Width="*" MinWidth="').Append(StarMinWidth).Append('"/>');
         HasStar := True;
       end;
     if not HasStar then
@@ -2317,27 +2596,63 @@ begin
   end;
 end;
 
+// Titre d'une grille à bandes : sur toute la hauteur de l'en-tête, sous sa bande s'il en a une
+function BandAttrs(ABandH: Integer; AInBand: Boolean): string;
+begin
+  Result := '';
+  if ABandH > 0 then
+    Result := ' VerticalAlignment="Stretch"';
+  if AInBand then
+    Result := Result + Format(' Margin="0,%d,0,0"', [ABandH]);
+end;
+
 procedure TWUIDataGrid.WriteXamlContent(SB: TStringBuilder);
 const
   // marge des lignes (ItemContainerStyle) reprise par les en-têtes : colonnes alignées
   RowMargin = '4,1,4,1';
   // lignes sélectionnables : place du trait de sélection (indicateur Fluent) à gauche
   IndicatorPad = 8;
+  // cases à cocher (SelectionMode Multiple, CheckMode Inline) : le présentateur natif
+  // des lignes décale leur contenu de la place de la case ; en-têtes et pied suivent
+  CheckPad = 28;
+  // détail dépliable : chevron devant les colonnes, dans le retrait des lignes
+  DetailPad = 28;
 var
   H: Integer;
   VAlign, HeaderMargin, RowPadding: string;
 begin
   H := RowHeight;
-  if FSelectable then
+  // détail dépliable : le présentateur natif centre sa case et son repère de sélection
+  // sur toute la hauteur de la ligne, détail compris ; la grille les dessine elle-même
+  // en haut de la ligne (rangée des cellules), à gauche du chevron (FOwnMarks)
+  FOwnMarks := FRowDetails and FSelectable;
+  FDetailPad := DetailPad * Ord(FRowDetails) + CheckPad * Ord(FOwnMarks and FMultiSelect and FCheckBoxes);
+  FCheckShift := FSelectable and FMultiSelect and FCheckBoxes and not FOwnMarks;
+  if FCheckShift then
   begin
-    HeaderMargin := Format('%d,0,4,0', [4 + IndicatorPad]);
+    HeaderMargin := Format('%d,0,4,0', [4 + IndicatorPad + CheckPad + FDetailPad]);
+    RowPadding := Format('%d,0,0,0', [IndicatorPad]);
+  end
+  else if FSelectable then
+  begin
+    HeaderMargin := Format('%d,0,4,0', [4 + IndicatorPad + FDetailPad]);
     RowPadding := Format('%d,0,0,0', [IndicatorPad]);
   end
   else
   begin
-    HeaderMargin := '4,0,4,0';
+    HeaderMargin := Format('%d,0,4,0', [4 + FDetailPad]);
     RowPadding := '0';
   end;
+  // colonnes « * » : le contenu prend la largeur de la grille, sans descendre sous la
+  // somme des colonnes (« * » à leur minimum), bordure et marges des en-têtes comprises
+  FMinContentWidth := 0;
+  if (Length(FShown) > 0) and (FColLeft[Length(FShown)] > 0) then
+    for var Col in FShown do
+      if Col.Width <= 0 then
+      begin
+        FMinContentWidth := 2 + StrToInt(HeaderMargin.Split([','])[0]) + 4 + FColLeft[Length(FShown)];
+        Break;
+      end;
   SB.Append('<Grid BorderThickness="1" CornerRadius="4"' +
     ' BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"' +
     ' Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">');
@@ -2352,10 +2667,37 @@ begin
     ' Background="{ThemeResource LayerFillColorDefaultBrush}" BorderThickness="0,0,0,1"' +
     ' BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}">');
   SB.Append(ColumnsXaml(False));
+  // rangées ajoutées par une grille dérivée : définitions de lignes posées seulement s'il
+  // y en a, avant le contenu (WinUI refuse un élément de propriété après le contenu) ;
+  // sans Grid.Row, titres, poignées et entonnoirs restent en ligne 0
+  var HeaderExtras := '';
+  var Extras := TStringBuilder.Create;
+  try
+    WriteHeaderExtras(Extras);
+    HeaderExtras := Extras.ToString;
+  finally
+    Extras.Free;
+  end;
+  if HeaderExtras <> '' then
+    SB.Append('<Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>' +
+      '</Grid.RowDefinitions>');
+  // titres sur deux niveaux : bandes en haut de la rangée 0 (hauteur BandH), titres des
+  // colonnes d'une bande en dessous (marge du haut) ; titres sans bande sur toute la
+  // hauteur. Pas de rangée en plus : rangs et Grid.Row des éléments inchangés
+  FBands := BandsOf(FShown, FFrozen);
+  var BandH := 0;
+  if FBands <> nil then
+    BandH := H;
+  var InBand: TArray<Boolean>;
+  SetLength(InBand, Length(FShown));
+  for var Bd in FBands do
+    for var K := Bd.Start to Bd.Start + Bd.Count - 1 do
+      InBand[K] := True;
   // titre tronqué (« … ») et flèche de tri à part (UpdateTitles) : toujours visible
   for var I := 0 to High(FShown) do
     SB.Append('<Button Grid.Column="').Append(I).Append('"' +
       ' HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" MinHeight="').Append(H).Append('"')
+      .Append(BandAttrs(BandH, InBand[I]))
       .Append(FontXaml).Append(' Padding="').Append(FCellPadding).Append(',0,')
       .Append(FCellPadding + 26 * Ord(FColumnFilter)).Append(',0"' +
       ' Background="Transparent" BorderThickness="0" FontWeight="SemiBold"' +
@@ -2373,7 +2715,8 @@ begin
         FGripCols := FGripCols + [I];
         // Thumb : ses états visuels natifs (PointerOver, Pressed) colorent le trait
         // à l'accent au survol et pendant le glissé, comme les séparateurs Fluent
-        SB.Append('<Thumb Grid.Column="').Append(I).Append('" Width="13" Margin="0,4,-7,4"' +
+        SB.Append('<Thumb Grid.Column="').Append(I).Append('" Width="13" Margin="0,')
+          .Append(4 + BandH * Ord(InBand[I])).Append(',-7,4"' +
           ' HorizontalAlignment="Right" VerticalAlignment="Stretch" IsTabStop="False" ToolTipService.ToolTip="')
           .Append(WUIXmlEscape(XT(SGripHint))).Append('">' + GripTemplateXaml + '</Thumb>');
       end;
@@ -2387,13 +2730,25 @@ begin
   if FColumnFilter then
     for var I := 0 to High(FShown) do
       SB.Append('<Button Grid.Column="').Append(I).Append('" Width="26" Height="26" Padding="0"' +
-        ' Margin="0,0,8,0" HorizontalAlignment="Right" VerticalAlignment="Center"' +
+        ' Margin="0,').Append(BandH * Ord(InBand[I])).Append(',8,0" HorizontalAlignment="Right" VerticalAlignment="Center"' +
         ' Background="Transparent" BorderThickness="0" ToolTipService.ToolTip="')
         .Append(WUIXmlEscape(XT(SFilter))).Append('" AutomationProperties.Name="')
         .Append(WUIXmlEscape(XT(SFilter) + ' ' + FShown[I].DisplayTitle)).Append('"><Grid>' +
         '<FontIcon Glyph="&#xE71C;" FontSize="12" Foreground="{ThemeResource TextFillColorTertiaryBrush}"/>' +
         '<FontIcon Glyph="&#xE71C;" FontSize="12" Visibility="Collapsed"' +
         ' Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/></Grid></Button>');
+  // bandes : après les entonnoirs, avant les rangées ajoutées ; trait sous la bande, figées
+  // avec leurs colonnes (BandsOf coupe à FFrozen)
+  FBandFirst := FFilterBase + Length(FShown) * Ord(FColumnFilter);
+  for var Bd in FBands do
+    SB.Append('<Border Grid.Column="').Append(Bd.Start).Append('" Grid.ColumnSpan="').Append(Bd.Count)
+      .Append('" Height="').Append(BandH).Append('" VerticalAlignment="Top" Margin="6,0,6,0"' +
+      ' BorderThickness="0,0,0,1" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"' +
+      ' IsHitTestVisible="False"><TextBlock HorizontalAlignment="Center" VerticalAlignment="Center"' +
+      ' Margin="8,0" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"').Append(FontXaml)
+      .Append(' Text="').Append(WUIXamlText(Bd.Title)).Append('"/></Border>');
+  // rangée ajoutée par une grille dérivée (Grid.Row="1"), après tous les éléments du kit
+  SB.Append(HeaderExtras);
   SB.Append('</Grid>');
 
   // lignes
@@ -2401,17 +2756,34 @@ begin
   // première ligne serait sélectionnée d'office
   if not FSelectable then
     SB.Append('<ListView Grid.Row="1" SelectionMode="None"')
+  else if FMultiSelect and FCheckBoxes then
+    SB.Append('<ListView Grid.Row="1" SelectionMode="Multiple"')
   else if FMultiSelect then
     SB.Append('<ListView Grid.Row="1" SelectionMode="Extended"')
   else
     SB.Append('<ListView Grid.Row="1" SelectionMode="Single"');
-  SB.Append(' IsItemClickEnabled="False" IsSynchronizedWithCurrentItem="False">');
+  SB.Append(' IsItemClickEnabled="False" IsSynchronizedWithCurrentItem="False"');
+  if FOwnMarks then
+    SB.Append(' IsMultiSelectCheckBoxEnabled="False"');
+  SB.Append('>');
   // mise en forme conditionnelle : un style par ton, ressources du thème (ThemeResource :
   // suivent le mode clair / sombre), posés par code sur les cellules
-  FStyled := Assigned(FOnGetCellStyle);
+  FStyled := HasCellStyles;
+  FBarred := FStyled and HasCellBars;
+  if FStyled or FOwnMarks then
+    SB.Append('<ListView.Resources>');
+  // repère de sélection natif coupé (ressource du modèle ListViewItem) : FOwnMarks
+  if FOwnMarks then
+    SB.Append('<x:Boolean xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"' +
+      ' x:Key="ListViewItemSelectionIndicatorVisualEnabled">False</x:Boolean>');
   if FStyled then
   begin
-    SB.Append('<ListView.Resources>');
+    // barres de données : un style par ton (ctNormal : accent), estompé sous le texte
+    if FBarred then
+      for var T := Low(TWUIGridCellTone) to High(TWUIGridCellTone) do
+        SB.Append('<Style xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Key="WUIGridR')
+          .Append(Ord(T)).Append('" TargetType="Rectangle"><Setter Property="Fill" Value="{ThemeResource ')
+          .Append(ToneBarBrush[T]).Append('}"/><Setter Property="Opacity" Value="0.35"/></Style>');
     for var T := Succ(ctNormal) to High(TWUIGridCellTone) do
     begin
       SB.Append('<Style xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Key="WUIGridT')
@@ -2421,8 +2793,9 @@ begin
         .Append(Ord(T)).Append('" TargetType="Border"><Setter Property="Background" Value="{ThemeResource ')
         .Append(ToneBackBrush[T]).Append('}"/></Style>');
     end;
-    SB.Append('</ListView.Resources>');
   end;
+  if FStyled or FOwnMarks then
+    SB.Append('</ListView.Resources>');
   SB.Append('<ListView.ItemContainerStyle><Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">' +
     '<Setter Property="HorizontalContentAlignment" Value="Stretch"/>' +
     '<Setter Property="Padding" Value="').Append(RowPadding).Append('"/>');
@@ -2434,8 +2807,17 @@ begin
   SB.Append(
     '<Setter Property="MinHeight" Value="').Append(H).Append('"/>' +
     '</Style></ListView.ItemContainerStyle>');
-  SB.Append('<ListView.ItemTemplate><DataTemplate><Grid>');
+  SB.Append('<ListView.ItemTemplate><DataTemplate>');
+  // détail : cellules en rangée 0 (au moins la hauteur d'une ligne, contenu centré),
+  // détail en rangée 1 sur toutes les colonnes ; chevron dans le retrait de gauche
+  if FRowDetails then
+    SB.Append('<Grid Padding="').Append(FDetailPad).Append(',0,0,0">')
+  else
+    SB.Append('<Grid>');
   SB.Append(ColumnsXaml(False));
+  if FRowDetails then
+    SB.Append('<Grid.RowDefinitions><RowDefinition Height="*" MinHeight="').Append(Max(0, H - 4))
+      .Append('"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>');
   // sans liaison : FillContainer remplit l'enfant n° I (source, infobulle, texte)
   // plusieurs lignes de texte : images en haut, alignées sur la première ligne
   if FTextLines > 1 then
@@ -2477,28 +2859,84 @@ begin
       SB.Append('<Rectangle Grid.Column="').Append(I).Append('" Width="1" HorizontalAlignment="Right"' +
         ' IsHitTestVisible="False" Fill="{ThemeResource ControlStrokeColorDefaultBrush}"/>');
     SB.Append('<Rectangle Grid.ColumnSpan="').Append(Length(FShown) + 1).Append('" Height="1"' +
-      ' VerticalAlignment="Bottom" IsHitTestVisible="False"' +
-      ' Fill="{ThemeResource ControlStrokeColorDefaultBrush}"/>');
+      ' VerticalAlignment="Bottom" IsHitTestVisible="False"');
+    if FRowDetails then
+      SB.Append(' Grid.RowSpan="2"');   // sous le détail
+    SB.Append(' Fill="{ThemeResource ControlStrokeColorDefaultBrush}"/>');
   end;
   // fonds de cellule (OnGetCellStyle), derrière les cellules (ZIndex) ; après elles
   // dans les enfants : les cellules restent les enfants 0..High(FShown)
   if FStyled then
     for var I := 0 to High(FShown) do
+    begin
       SB.Append('<Border Grid.Column="').Append(I).Append('" Canvas.ZIndex="-1" Margin="1"' +
-        ' CornerRadius="3" IsHitTestVisible="False"/>');
+        ' CornerRadius="3" IsHitTestVisible="False"');
+      // barre de données : rectangle sur toute la cellule, réduit par ScaleTransform (un
+      // Border arrondi ainsi réduit disparaît sous ~6 %)
+      // (longueur relative sans toucher à la mise en page : changer des largeurs pendant
+      // la préparation des lignes provoquait un cycle de mise en page)
+      if FBarred then
+        SB.Append('><Rectangle Visibility="Collapsed" Margin="2,5" RadiusX="2" RadiusY="2"' +
+          ' RenderTransformOrigin="0,0.5"><Rectangle.RenderTransform><ScaleTransform/></Rectangle.RenderTransform>' +
+          '</Rectangle></Border>')
+      else
+        SB.Append('/>');
+    end;
+  // détail (après les fonds : les enfants précédents gardent leur place) : chevron
+  // (bouton natif, garde le clic pour lui : la ligne n'est pas cochée), puis la zone
+  // du détail, vide et masquée tant que la ligne n'est pas dépliée (FillDetail)
+  if FRowDetails then
+  begin
+    SB.Append('<Button Grid.Column="0" Width="24" Height="24" Padding="0" Margin="-')
+      .Append(DetailPad - 2).Append(',0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"' +
+      ' Background="Transparent" BorderThickness="0" IsTabStop="False" AutomationProperties.Name="')
+      .Append(WUIXmlEscape(XT(SShowDetail))).Append('" ToolTipService.ToolTip="')
+      .Append(WUIXmlEscape(XT(SShowDetail))).Append('">' +
+      '<FontIcon Glyph="&#xE76C;" FontSize="10" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/></Button>');
+    SB.Append('<Border Name="WUIGridDetail" Grid.Row="1" Grid.ColumnSpan="').Append(Length(FShown) + 1).Append('"' +
+      ' Visibility="Collapsed" Margin="0,2,8,10" Padding="16,12" CornerRadius="6" BorderThickness="1"' +
+      ' Background="{ThemeResource LayerFillColorDefaultBrush}"' +
+      ' BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"/>');
+    // case (CheckBoxes) ou repère de sélection : affichage seul, le clic passe à la
+    // ligne ; état suivi par SyncRowMark ; rangée des cellules, donc en haut
+    if FOwnMarks and FMultiSelect and FCheckBoxes then
+      SB.Append('<CheckBox Grid.Column="0" Width="20" MinWidth="0" MinHeight="0" Padding="0" Margin="-')
+        .Append(FDetailPad - 4).Append(',0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"' +
+        ' IsHitTestVisible="False" IsTabStop="False" AutomationProperties.AccessibilityView="Raw"/>')
+    else if FOwnMarks then
+      SB.Append('<Rectangle Grid.Column="0" Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Margin="-')
+        .Append(FDetailPad + IndicatorPad - 1).Append(',0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"' +
+        ' IsHitTestVisible="False" Visibility="Collapsed" Fill="{ThemeResource ListViewItemSelectionIndicatorBrush}"/>');
+  end;
   SB.Append('</Grid></DataTemplate></ListView.ItemTemplate>');
   // en-têtes de groupe (GroupField, voir ShowGroups) : sans effet sans groupes
   // en-tête sur toute la largeur (fond transparent : cliquable partout) ; chevron :
   // groupe déplié ou replié (clic sur l'en-tête, CellTapped)
+  // plusieurs niveaux : une ligne par niveau qui commence avec le groupe (en retrait),
+  // masquée sous un groupe replié ; en-tête sans ligne visible : aucune hauteur (marges
+  // et trait du modèle natif portés par le contenu)
   SB.Append('<ListView.GroupStyle><GroupStyle><GroupStyle.HeaderContainerStyle><Style TargetType="ListViewHeaderItem">' +
-    '<Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style></GroupStyle.HeaderContainerStyle>' +
+    '<Setter Property="HorizontalContentAlignment" Value="Stretch"/>' +
+    '<Setter Property="Margin" Value="0"/><Setter Property="Padding" Value="0"/><Setter Property="MinHeight" Value="0"/>' +
+    '<Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListViewHeaderItem">' +
+    '<ContentPresenter Background="{TemplateBinding Background}" Content="{TemplateBinding Content}"' +
+    ' ContentTemplate="{TemplateBinding ContentTemplate}" ContentTransitions="{TemplateBinding ContentTransitions}"' +
+    ' HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"/>' +
+    '</ControlTemplate></Setter.Value></Setter></Style></GroupStyle.HeaderContainerStyle>' +
     '<GroupStyle.HeaderTemplate><DataTemplate>' +
-    '<StackPanel Orientation="Horizontal" Spacing="12" Background="Transparent" AutomationProperties.Name="{Binding [Key]}">' +
+    '<StackPanel Visibility="{Binding [Shown]}" Padding="0,0,0,4">' +
+    '<ItemsControl ItemsSource="{Binding [Lines]}" IsTabStop="False"><ItemsControl.ItemTemplate><DataTemplate>' +
+    '<StackPanel Orientation="Horizontal" Padding="12,8,12,0" Background="Transparent"' +
+    ' Visibility="{Binding [Vis]}" AutomationProperties.Name="{Binding [Key]}">' +
+    '<Border Width="{Binding [Indent]}"/>' +
     '<FontIcon Glyph="{Binding [Glyph]}" FontSize="12" VerticalAlignment="Center"' +
     ' Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>' +
-    '<TextBlock Text="{Binding [Key]}" VerticalAlignment="Center" Style="{ThemeResource BodyStrongTextBlockStyle}"/>' +
-    '<TextBlock Text="{Binding [Info]}" VerticalAlignment="Center" Style="{ThemeResource BodyTextBlockStyle}"' +
+    '<TextBlock Margin="12,0,0,0" Text="{Binding [Key]}" VerticalAlignment="Center" Style="{ThemeResource BodyStrongTextBlockStyle}"/>' +
+    '<TextBlock Margin="12,0,0,0" Text="{Binding [Info]}" VerticalAlignment="Center" Style="{ThemeResource BodyTextBlockStyle}"' +
     ' Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>' +
+    '</StackPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>' +
+    '<Rectangle Stroke="{ThemeResource ListViewHeaderItemDividerStroke}" StrokeThickness="0.5" Height="1"' +
+    ' HorizontalAlignment="Stretch" Margin="12,8,12,0"/>' +
     '</StackPanel></DataTemplate></GroupStyle.HeaderTemplate></GroupStyle></ListView.GroupStyle>');
   SB.Append('</ListView>');
   // grille vide : icône et message centrés, sous les en-têtes (enfant n° 2)
@@ -2576,6 +3014,8 @@ begin
   for var B := False to True do
     for var T := Low(TWUIGridCellTone) to High(TWUIGridCellTone) do
       FToneStyles[B, T] := nil;
+  for var T := Low(TWUIGridCellTone) to High(TWUIGridCellTone) do
+    FBarStyles[T] := nil;
   Buttons := HeaderPanel.Children as IVector_1__IUIElement;
   for var I := 0 to Min(High(FShown), Integer(Buttons.Size) - 1) do
   begin
@@ -2604,6 +3044,9 @@ begin
         (Buttons.GetAt(FFilterBase + I) as Primitives_IButtonBase).add_Click(
           TWUIRoutedHandler.Create(FilterButtonProc(I), Alive));
   UpdateFilterIcons;
+  // éléments des rangées ajoutées (WriteHeaderExtras) : après les entonnoirs
+  if Integer(Buttons.Size) > FBandFirst + Length(FBands) then
+    HeaderExtrasAttached(HeaderPanel, FBandFirst + Length(FBands));
   FMoveMark := nil;
   if FColumnMove then
   begin
@@ -2631,6 +3074,8 @@ begin
   (ListView as Primitives_ISelector).add_SelectionChanged(TWUIDelegate.New<SelectionChangedEventHandler, ISelectionChangedEventArgs>(
     procedure(Args: ISelectionChangedEventArgs)
     begin
+      if FOwnMarks then
+        SyncRowMarks;
       SelectionChangedLive(Args);
     end, Alive));
   // gestionnaire partagé avec TWUIListView (WinUI.Lists)
@@ -2704,9 +3149,30 @@ begin
       as IUIElement;
     (((Peer as IContentControl).Content as IPanel).Children as IVector_1__IUIElement).Append(FDropMark);
   end;
-  // colonnes figées : suivent le défilement horizontal, image par image (ViewChanging)
-  // et à la fin (ViewChanged)
-  if FFrozen > 0 then
+  // colonnes « * » : contenu à la largeur de la grille, au moins FMinContentWidth (en
+  // dessous, la grille défile) ; une colonne figée suit leur largeur réelle
+  if FMinContentWidth > 0 then
+  begin
+    var Content := (Peer as IContentControl).Content as IFrameworkElement;
+    Content.MinWidth := FMinContentWidth;
+    Content.Width := Max(FMinContentWidth, (Peer as IFrameworkElement).ActualWidth);
+    (Peer as IFrameworkElement).add_SizeChanged(TWUISizeChangedHandler.Create(
+      procedure(W, H: Double)
+      begin
+        var C := (Peer as IContentControl).Content as IFrameworkElement;
+        if C.Width <> Max(FMinContentWidth, W) then
+          C.Width := Max(FMinContentWidth, W);
+      end, Alive));
+    if TracksScroll then
+      (HeaderPanel as IFrameworkElement).add_SizeChanged(TWUISizeChangedHandler.Create(
+        procedure(W, H: Double)
+        begin
+          StarColumnsArranged;
+        end, Alive));
+  end;
+  // colonnes figées et cases des lignes : suivent le défilement horizontal, image par
+  // image (ViewChanging) et à la fin (ViewChanged)
+  if TracksScroll then
   begin
     (Peer as IScrollViewer).add_ViewChanging(TWUIDelegate.New<EventHandler_1__IScrollViewerViewChangingEventArgs, IScrollViewerViewChangingEventArgs>(
       procedure(Args: IScrollViewerViewChangingEventArgs)
@@ -2729,6 +3195,26 @@ begin
       end, Alive)
   else
     FTrimHandler := nil;
+  // détail dépliable : clic des chevrons et pointeur gardé par le détail, partagés par
+  // toutes les lignes (posés à leur première réalisation, FillDetail)
+  if FRowDetails then
+  begin
+    FDetailClick := TWUIDelegate.New<RoutedEventHandler, IRoutedEventArgs>(
+      procedure(Args: IRoutedEventArgs)
+      begin
+        DetailClicked(Args);
+      end, Alive);
+    FDetailSwallow := TWUIDelegate.New<Input_PointerEventHandler, Input_IPointerRoutedEventArgs>(
+      procedure(Args: Input_IPointerRoutedEventArgs)
+      begin
+        Args.Handled := True;
+      end, Alive);
+  end
+  else
+  begin
+    FDetailClick := nil;
+    FDetailSwallow := nil;
+  end;
   // tri d'une disposition en attente, regroupement : DataSet trié puis lignes lues
   if not ApplyPendingSort then
   begin
@@ -2757,6 +3243,8 @@ begin
     end;
   FDragCol := -1;
   FTrimHandler := nil;
+  FDetailClick := nil;
+  FDetailSwallow := nil;
   FDropMark := nil;
   FEmptyPanel := nil;
   FFooter := nil;
@@ -2771,6 +3259,8 @@ begin
   for var B := False to True do
     for var T := Low(TWUIGridCellTone) to High(TWUIGridCellTone) do
       FToneStyles[B, T] := nil;
+  for var T := Low(TWUIGridCellTone) to High(TWUIGridCellTone) do
+    FBarStyles[T] := nil;
   // liste recréée pendant un glisser : la source est oubliée (DragItemsCompleted ne
   // viendra plus)
   if GGridDragSource = Self then
@@ -2831,12 +3321,12 @@ begin
   for var I := 0 to High(FShown) do
   begin
     if P + I < Length(Rows.FStyles) then
-      if Assigned(FOnGetCellStyle) then
+      if FStyled then
       begin
         var St := Default(TWUIGridCellStyle);
         St.TextColor := clNone;
         St.Background := clNone;
-        FOnGetCellStyle(Self, FShown[I], Fields[I], St);
+        GetCellStyle(FShown[I], Fields[I], St);
         Rows.FStyles[P + I] := PackStyle(St);
       end
       else
@@ -2943,7 +3433,7 @@ begin
     Cell := Cells.GetAt(I);
     if BackBase >= 0 then
     begin
-      var St: Cardinal := 0;
+      var St: UInt64 := 0;
       if P + I < Length(Rows.FStyles) then
         St := Rows.FStyles[P + I];
       ApplyCellStyle(Cell, Cells.GetAt(BackBase + I), FShown[I].Kind = ckText, St);
@@ -3007,9 +3497,426 @@ begin
       end;
     end;
   end;
-  // colonnes figées : ligne (nouvelle ou recyclée) au défilement en cours
-  if FFrozen > 0 then
-    FreezeRow(Root, True);
+  if FRowDetails then
+    FillDetail(Cells, AIndex);
+  if FOwnMarks then
+    SyncRowMark(Container);
+  // colonnes figées, case de la ligne : ligne (nouvelle ou recyclée) au défilement en cours
+  if TracksScroll then
+    FreezeRow(Container as IUIElement, Root, True);
+  CellsFilled(AIndex, Root as IPanel);
+end;
+
+{ Détail dépliable (RowDetails) }
+
+// Case ou repère de sélection de la grille (FOwnMarks) : suit la sélection native de la
+// ligne ; enfant qui suit la zone du détail
+procedure TWUIDataGrid.SyncRowMark(const AContainer: IInspectable);
+var
+  Root: IUIElement;
+  Kids: IVector_1__IUIElement;
+  Item: Primitives_ISelectorItem;
+  Idx: Integer;
+  Mark: IUIElement;
+  TB: Primitives_IToggleButton;
+begin
+  if not Supports(AContainer, Primitives_ISelectorItem, Item) then
+    Exit;
+  Root := (AContainer as IContentControl).ContentTemplateRoot;
+  if Root = nil then
+    Exit;
+  Kids := (Root as IPanel).Children as IVector_1__IUIElement;
+  Idx := Length(FShown) * (1 + Ord(FStyled)) + (Length(FShown) + 1) * Ord(FGridLines) + 2;
+  if Idx >= Integer(Kids.Size) then
+    Exit;
+  Mark := Kids.GetAt(Idx);
+  if Supports(Mark, Primitives_IToggleButton, TB) then
+    TB.IsChecked := TPropertyValue.CreateBoolean(Item.IsSelected) as IReference_1__Boolean
+  else if Item.IsSelected then
+    Mark.put_Visibility(Winapi.Microsoft.CommonTypes.Visibility.Visible)
+  else
+    Mark.put_Visibility(Winapi.Microsoft.CommonTypes.Visibility.Collapsed);
+end;
+
+procedure TWUIDataGrid.SyncRowMarks;
+var
+  Panel: IPanel;
+  Kids: IVector_1__IUIElement;
+begin
+  if not IsLive then
+    Exit;
+  Panel := (ListView as IItemsControl).ItemsPanelRoot;
+  if Panel = nil then
+    Exit;
+  Kids := Panel.Children as IVector_1__IUIElement;
+  for var I := 0 to Integer(Kids.Size) - 1 do
+    if not Supports(Kids.GetAt(I), IListViewHeaderItem) then
+      SyncRowMark(Kids.GetAt(I));
+end;
+
+const
+  DetailGlyph: array[Boolean] of string = (#$E76C, #$E70D);   // replié, déplié
+
+// Chevron et zone du détail de la ligne : derniers enfants du modèle (après cellules,
+// traits et fonds). Le XAML du détail est préparé à l'avance (DetailXamlOf) : rien
+// n'est lu dans le DataSet ici. Zone rechargée seulement si son XAML a changé.
+procedure TWUIDataGrid.FillDetail(const ACells: IVector_1__IUIElement; AIndex: Integer);
+var
+  Base: Integer;
+  Btn, Host: IFrameworkElement;
+  D: TWUIGridDetail;
+  Open, Real: Boolean;
+  Name: string;
+begin
+  if FDetails = nil then
+    Exit;
+  Base := Length(FShown);
+  if FGridLines then
+    Inc(Base, Length(FShown) + 1);
+  if FStyled then
+    Inc(Base, Length(FShown));
+  if Base + 1 >= Integer(ACells.Size) then
+    Exit;
+  Btn := ACells.GetAt(Base) as IFrameworkElement;
+  Host := ACells.GetAt(Base + 1) as IFrameworkElement;
+  Real := (AIndex < FBookmarks.Count) and (Length(FBookmarks[AIndex]) > 0);
+  Open := Real and FDetails.TryGetValue(BookmarkKey(FBookmarks[AIndex]), D);
+  // clic : un gestionnaire partagé, posé une fois par chevron ; Tag : sa ligne
+  // pointeur dans le détail : gardé par lui (ni sélection ni case de la ligne) ; posé
+  // aussi une fois par modèle de ligne
+  if (Btn.Tag = nil) and (FDetailClick <> nil) then
+  begin
+    (Btn as Primitives_IButtonBase).add_Click(FDetailClick);
+    (Host as IUIElement).add_PointerPressed(FDetailSwallow);
+    (Host as IUIElement).add_PointerReleased(FDetailSwallow);
+  end;
+  Btn.Tag := WUIBoxString(IntToStr(AIndex));
+  // ligne en cours d'ajout : pas encore d'enregistrement, pas de détail
+  if Real then
+    (Btn as IUIElement).put_Visibility(Winapi.Microsoft.CommonTypes.Visibility.Visible)
+  else
+    (Btn as IUIElement).put_Visibility(Winapi.Microsoft.CommonTypes.Visibility.Collapsed);
+  ((Btn as IContentControl).Content as IFontIcon).Glyph := TWindowsString(DetailGlyph[Open]);
+  if Open then
+    Name := XT(SHideDetail)
+  else
+    Name := XT(SShowDetail);
+  TAutomation_AutomationProperties.SetName(Btn as IDependencyObject, TWindowsString(Name));
+  TToolTipService.SetToolTip(Btn as IDependencyObject, WUIBoxString(Name));
+  if not Open then
+  begin
+    if (Host as IUIElement).get_Visibility <> Winapi.Microsoft.CommonTypes.Visibility.Collapsed then
+      (Host as IUIElement).put_Visibility(Winapi.Microsoft.CommonTypes.Visibility.Collapsed);
+    if Host.Tag <> nil then
+    begin
+      (Host as IBorder).Child := nil;
+      Host.Tag := nil;
+    end;
+    Exit;
+  end;
+  // détail pas encore lu (Déplier tout, données relues) : lu pour la ligne affichée
+  if D.Xaml = '' then
+  begin
+    D.Xaml := DetailXamlOf(D.Mark);
+    FDetails[BookmarkKey(FBookmarks[AIndex])] := D;
+  end;
+  if (Host.Tag = nil) or (WUIUnboxString(Host.Tag) <> D.Xaml) then
+  begin
+    var El: IUIElement;
+    try
+      El := WUILoadXaml(D.Xaml) as IUIElement;
+    except
+      on E: Exception do
+        El := WUILoadXaml('<TextBlock ' + WUI_XMLNS + ' TextWrapping="Wrap"' +
+          ' Foreground="{ThemeResource SystemFillColorCriticalBrush}" Text="' +
+          WUIXmlEscape(Format(XT(SDetailError), [E.Message])) + '"/>') as IUIElement;
+    end;
+    (Host as IBorder).Child := El;
+    Host.Tag := WUIBoxString(D.Xaml);
+  end;
+  (Host as IUIElement).put_Visibility(Winapi.Microsoft.CommonTypes.Visibility.Visible);
+end;
+
+// XAML d'un élément sans espace de noms : celui de WinUI ajouté à sa balise
+function DetailWithNs(const AXaml: string): string;
+var
+  I, J: Integer;
+begin
+  Result := AXaml.Trim;
+  if (Result = '') or Result.Contains('xmlns=') then
+    Exit;
+  I := Result.IndexOf('<');
+  if I < 0 then
+    Exit;
+  J := I + 1;
+  while (J < Result.Length) and not CharInSet(Result.Chars[J], [' ', #9, #13, #10, '>', '/']) do
+    Inc(J);
+  if Result.Contains('xmlns:x=') then
+    Result := Result.Insert(J, ' xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"')
+  else
+    Result := Result.Insert(J, ' ' + WUI_XMLNS);
+end;
+
+function TWUIDataGrid.GetDetailXaml(DataSet: TDataSet): string;
+begin
+  Result := '';
+  if Assigned(FOnGetDetail) then
+    FOnGetDetail(Self, DataSet, Result);
+  if Result = '' then
+    Result := DetailFieldsXaml(DataSet);
+end;
+
+// Détail par défaut : libellé et valeur de chaque champ, sur deux colonnes ; valeurs
+// sélectionnables (copie), texte long à la ligne
+function TWUIDataGrid.DetailFieldsXaml(DS: TDataSet): string;
+var
+  Fields: TArray<TField>;
+  SB: TStringBuilder;
+  F: TField;
+  V: string;
+begin
+  Fields := nil;
+  if FDetailFields <> '' then
+  begin
+    for var S in FDetailFields.Split([';']) do
+    begin
+      F := DS.FindField(S.Trim);
+      if F <> nil then
+        Fields := Fields + [F];
+    end;
+  end
+  else
+  begin
+    // champs visibles que les colonnes ne montrent pas ; tous s'il n'y en a pas
+    for F in DS.Fields do
+      if F.Visible and not (F.DataType in [ftBlob, ftGraphic, ftTypedBinary, ftBytes, ftVarBytes]) then
+      begin
+        var InCols := False;
+        for var Col in FShown do
+          InCols := InCols or SameText(Col.FieldName, F.FieldName);
+        if not InCols then
+          Fields := Fields + [F];
+      end;
+    if Fields = nil then
+      for F in DS.Fields do
+        if F.Visible and not (F.DataType in [ftBlob, ftGraphic, ftTypedBinary, ftBytes, ftVarBytes]) then
+          Fields := Fields + [F];
+  end;
+  SB := TStringBuilder.Create;
+  try
+    SB.Append('<Grid ColumnSpacing="16" RowSpacing="6"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/>' +
+      '<ColumnDefinition Width="*"/></Grid.ColumnDefinitions><Grid.RowDefinitions>');
+    for var I := 0 to High(Fields) do
+      SB.Append('<RowDefinition Height="Auto"/>');
+    SB.Append('</Grid.RowDefinitions>');
+    for var I := 0 to High(Fields) do
+    begin
+      F := Fields[I];
+      if F.DataType in [ftMemo, ftWideMemo, ftFmtMemo] then
+        V := F.AsString
+      else
+        V := F.DisplayText;
+      SB.Append('<TextBlock Grid.Row="').Append(I).Append('" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="')
+        .Append(WUIXmlEscape(F.DisplayLabel)).Append('"/>');
+      SB.Append('<TextBlock Grid.Row="').Append(I).Append('" Grid.Column="1" TextWrapping="Wrap" IsTextSelectionEnabled="True" Text="')
+        .Append(WUIXmlEscape(V)).Append('"/>');
+    end;
+    SB.Append('</Grid>');
+    Result := SB.ToString;
+  finally
+    SB.Free;
+  end;
+end;
+
+// XAML du détail de l'enregistrement AMark (le curseur du DataSet est remis en place) ;
+// une erreur (OnGetDetail, enregistrement disparu) devient le texte du détail
+function TWUIDataGrid.DetailXamlOf(const AMark: TBookmark): string;
+var
+  DS: TDataSet;
+  Cur: TBookmark;
+begin
+  Result := '';
+  DS := DataSet;
+  if (DS = nil) or not DS.Active or (Length(AMark) = 0) then
+    Exit;
+  try
+    if DS.State <> dsBrowse then
+    begin
+      // en saisie : seul l'enregistrement en cours est lisible sans le quitter
+      if DS.CompareBookmarks(DS.GetBookmark, AMark) = 0 then
+        Result := GetDetailXaml(DS);
+    end
+    else
+    begin
+      BeginDataScan;
+      try
+        Cur := DS.GetBookmark;
+        try
+          DS.GotoBookmark(AMark);
+          Result := GetDetailXaml(DS);
+        finally
+          if (Cur <> nil) and DS.BookmarkValid(Cur) then
+            DS.GotoBookmark(Cur);
+        end;
+      finally
+        EndDataScan;
+      end;
+    end;
+  except
+    on E: Exception do
+      Result := '<TextBlock TextWrapping="Wrap" Foreground="{ThemeResource SystemFillColorCriticalBrush}" Text="' +
+        WUIXmlEscape(Format(XT(SDetailError), [E.Message])) + '"/>';
+  end;
+  if Result.Trim = '' then
+    Result := '<TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="' +
+      WUIXmlEscape(XT(SNoData)) + '"/>';
+  Result := DetailWithNs(Result);
+end;
+
+function TWUIDataGrid.GetDetailExpanded(ARow: Integer): Boolean;
+begin
+  Result := (FDetails <> nil) and (ARow >= 0) and (ARow < FBookmarks.Count) and
+    (Length(FBookmarks[ARow]) > 0) and FDetails.ContainsKey(BookmarkKey(FBookmarks[ARow]));
+end;
+
+procedure TWUIDataGrid.SetDetailExpanded(ARow: Integer; const Value: Boolean);
+var
+  Key: string;
+  D: TWUIGridDetail;
+begin
+  if not FRowDetails or (ARow < 0) or (ARow >= FBookmarks.Count) or (Length(FBookmarks[ARow]) = 0) or
+    (GetDetailExpanded(ARow) = Value) then
+    Exit;
+  Key := BookmarkKey(FBookmarks[ARow]);
+  if Value then
+  begin
+    if FDetailSingle and (FDetails.Count > 0) then
+      CollapseAllDetails;
+    D.Mark := FBookmarks[ARow];
+    D.Xaml := DetailXamlOf(D.Mark);
+    FDetails.AddOrSetValue(Key, D);
+  end
+  else
+    FDetails.Remove(Key);
+  FillContainer(RowContainer(ARow), ARow);
+  if Assigned(FOnDetailToggled) then
+    FOnDetailToggled(Self, ARow, Value);
+end;
+
+// Clic sur un chevron : sa ligne est dans son Tag (FillDetail)
+procedure TWUIDataGrid.DetailClicked(const Args: IRoutedEventArgs);
+var
+  FE: IFrameworkElement;
+  Row: Integer;
+begin
+  if (Args = nil) or not Supports(Args.OriginalSource, IFrameworkElement, FE) or (FE.Tag = nil) then
+    Exit;
+  Row := StrToIntDef(WUIUnboxString(FE.Tag), -1);
+  if Row >= 0 then
+    DetailExpanded[Row] := not DetailExpanded[Row];
+end;
+
+// Lignes réalisées dont l'enregistrement est dans AKeys : chevron et détail refaits
+procedure TWUIDataGrid.RefillDetailRows(const AKeys: TArray<string>);
+var
+  Keys: TDictionary<string, Boolean>;
+begin
+  if (Length(AKeys) = 0) or not IsLive or (FRows = nil) then
+    Exit;
+  Keys := TDictionary<string, Boolean>.Create(Length(AKeys));
+  try
+    for var K in AKeys do
+      Keys.AddOrSetValue(K, True);
+    for var I := 0 to FBookmarks.Count - 1 do
+      if (Length(FBookmarks[I]) > 0) and Keys.ContainsKey(BookmarkKey(FBookmarks[I])) then
+        FillContainer(RowContainer(I), I);
+  finally
+    Keys.Free;
+  end;
+end;
+
+// Détails ouverts relus (après un rechargement) ; enregistrement disparu : détail oublié
+procedure TWUIDataGrid.RefreshDetails;
+var
+  DS: TDataSet;
+  D: TWUIGridDetail;
+begin
+  DS := DataSet;
+  if (FDetails = nil) or (FDetails.Count = 0) or (DS = nil) or not DS.Active then
+    Exit;
+  for var Key in FDetails.Keys.ToArray do
+  begin
+    D := FDetails[Key];
+    if not DS.BookmarkValid(D.Mark) then
+    begin
+      FDetails.Remove(Key);
+      Continue;
+    end;
+    // relu à l'affichage de la ligne (FillDetail)
+    D.Xaml := '';
+    FDetails[Key] := D;
+  end;
+end;
+
+procedure TWUIDataGrid.RefreshDetailXaml;
+begin
+  if not FRowDetails or (FDetails.Count = 0) then
+    Exit;
+  RefreshDetails;
+  RefillDetailRows(FDetails.Keys.ToArray);
+end;
+
+procedure TWUIDataGrid.ExpandAllDetails;
+var
+  D: TWUIGridDetail;
+begin
+  if not FRowDetails or FDetailSingle then
+    Exit;
+  for var I := 0 to FBookmarks.Count - 1 do
+    if (Length(FBookmarks[I]) > 0) and not FDetails.ContainsKey(BookmarkKey(FBookmarks[I])) then
+    begin
+      // détail lu à l'affichage de la ligne (FillDetail) : seules les lignes vues coûtent
+      D.Mark := FBookmarks[I];
+      D.Xaml := '';
+      FDetails.Add(BookmarkKey(D.Mark), D);
+    end;
+  if IsLive and (FRows <> nil) then
+    for var I := 0 to FBookmarks.Count - 1 do
+      FillContainer(RowContainer(I), I);
+end;
+
+function TWUIDataGrid.ExpandedDetailCount: Integer;
+begin
+  Result := FDetails.Count;
+end;
+
+procedure TWUIDataGrid.CollapseAllDetails;
+var
+  Keys: TArray<string>;
+begin
+  if FDetails.Count = 0 then
+    Exit;
+  Keys := FDetails.Keys.ToArray;
+  FDetails.Clear;
+  RefillDetailRows(Keys);
+end;
+
+procedure TWUIDataGrid.SetRowDetails(const Value: Boolean);
+begin
+  if FRowDetails = Value then
+    Exit;
+  FRowDetails := Value;
+  if not Value then
+    FDetails.Clear;
+  ColumnsChanged;
+end;
+
+procedure TWUIDataGrid.SetDetailFields(const Value: string);
+begin
+  if FDetailFields = Value then
+    Exit;
+  FDetailFields := Value;
+  RefreshDetailXaml;
 end;
 
 // Texte d'une cellule tronqué ou non (IsTextTrimmedChanged, TextHints) : infobulle
@@ -3046,27 +3953,28 @@ var
   HasImages: Boolean;
   Marks: TDictionary<string, Integer>;  // lignes à resélectionner (MultiSelect)
   SelIdx: TList<Integer>;
-  // regroupement : première ligne, en-tête et totaux de chaque groupe
-  GF: TField;
+  // regroupement : groupes de chaque niveau (en-tête et totaux), ouverts au fil des lignes
+  GFs: TArray<TField>;
   Grouped: Boolean;
-  GKey: string;
-  GStart: Integer;
-  GStarts: TArray<Integer>;
-  GKeys, GHeads, GInfos: TArray<string>;
-  Acc: TWUIGridAcc;
+  GKeys, NewKeys: TArray<string>;      // valeur de chaque niveau
+  Opened: TArray<Integer>;             // groupe ouvert de chaque niveau
+  Accs: TArray<TWUIGridAcc>;
+  Nodes: TArray<TWUIGridGroupNode>;
+  NodeCount: Integer;
 
-  procedure GroupDone(ACount: Integer);
+  procedure CloseNode(ALevel, AStop: Integer);
   var
     Info, T: string;
+    Nd: Integer;
   begin
-    GStarts := GStarts + [GStart];
-    GKeys := GKeys + [GKey];
-    GHeads := GHeads + [GroupHeadText(GF, GKey, ACount)];
+    Nd := Opened[ALevel];
+    Nodes[Nd].Stop := AStop;
+    Nodes[Nd].Head := GroupHeadText(GFs[ALevel], GKeys[ALevel], AStop - Nodes[Nd].Start);
     Info := '';
     for var I := 0 to High(FShown) do
       if FShown[I].Aggregate <> gaNone then
       begin
-        T := AggregateText(Fields[I], FShown[I].Aggregate, Acc.Value(I, FShown[I].Aggregate));
+        T := AggregateText(Fields[I], FShown[I].Aggregate, Accs[ALevel].Value(I, FShown[I].Aggregate));
         if T = '' then
           Continue;
         if FShown[I].FooterText <> '' then
@@ -3077,12 +3985,42 @@ var
           Info := Info + '   ·   ';
         Info := Info + T;
       end;
-    GInfos := GInfos + [Info];
+    Nodes[Nd].Info := Info;
+  end;
+
+  procedure OpenNode(ALevel, AStart: Integer);
+  var
+    Nd: TWUIGridGroupNode;
+  begin
+    Nd.Level := ALevel;
+    Nd.Start := AStart;
+    Nd.Stop := AStart;
+    Nd.Leaf := -1;
+    Nd.Hidden := False;
+    Nd.Line := nil;
+    if ALevel = 0 then
+    begin
+      Nd.Parent := -1;
+      Nd.Key := GKeys[0];
+    end
+    else
+    begin
+      Nd.Parent := Opened[ALevel - 1];
+      Nd.Key := Nodes[Nd.Parent].Key + #2 + GKeys[ALevel];
+    end;
+    Nd.Folded := FFolded.IndexOf(Nd.Key) >= 0;
+    if NodeCount = Length(Nodes) then
+      SetLength(Nodes, Max(16, NodeCount * 2));
+    Nodes[NodeCount] := Nd;
+    Opened[ALevel] := NodeCount;
+    Inc(NodeCount);
+    Accs[ALevel].Reset(Length(FShown));
   end;
 
 begin
   if not IsLive or (FLoading > 0) then
     Exit;
+  RowsReloading;
   // rechargement complet (hors enregistrement de la saisie) : saisie abandonnée,
   // les conteneurs des lignes sont recréés
   if (FEditor <> nil) and not FCommitting then
@@ -3125,14 +4063,22 @@ begin
     Selected := -1;
     DS := DataSet;
     Grouped := False;
-    GF := nil;
+    GFs := nil;
+    NodeCount := 0;
     if (DS <> nil) and DS.Active then
     begin
       Fields := ShownFields(DS);
-      if FGroupField <> '' then
-        GF := DS.FindField(FGroupField);
-      Grouped := GF <> nil;
-      GStart := 0;
+      for var K in FGroupLevels do
+      begin
+        var GF := DS.FindField(K.FieldName);
+        if GF <> nil then
+          GFs := GFs + [GF];
+      end;
+      Grouped := GFs <> nil;
+      SetLength(GKeys, Length(GFs));
+      SetLength(NewKeys, Length(GFs));
+      SetLength(Opened, Length(GFs));
+      SetLength(Accs, Length(GFs));
       HasImages := False;
       for var Col in FShown do
         HasImages := HasImages or (Col.Kind in [ckImage, ckBar]);
@@ -3162,16 +4108,28 @@ begin
             SelIdx.Add(N);
           if Grouped then
           begin
-            var K := GF.DisplayText;
-            if (N = 0) or (K <> GKey) then
+            // premier niveau dont la valeur change : ses groupes et ceux en dessous
+            // sont fermés, de nouveaux ouverts
+            var Changed := Length(GFs);
+            for var L := 0 to High(GFs) do
+            begin
+              NewKeys[L] := GFs[L].DisplayText;
+              if (Changed = Length(GFs)) and ((N = 0) or (NewKeys[L] <> GKeys[L])) then
+                Changed := L;
+            end;
+            if Changed < Length(GFs) then
             begin
               if N > 0 then
-                GroupDone(N - GStart);
-              GKey := K;
-              GStart := N;
-              Acc.Reset(Length(FShown));
+                for var L := High(GFs) downto Changed do
+                  CloseNode(L, N);
+              for var L := Changed to High(GFs) do
+              begin
+                GKeys[L] := NewKeys[L];
+                OpenNode(L, N);
+              end;
             end;
-            Acc.Add(FShown, Fields);
+            for var L := 0 to High(Accs) do
+              Accs[L].Add(FShown, Fields);
           end;
           Rows.Grow(N, HasImages);
           FillRow(Rows, N, DS, Fields);
@@ -3180,7 +4138,8 @@ begin
           DS.Next;
         end;
         if Grouped and (N > 0) then
-          GroupDone(N - GStart);
+          for var L := High(GFs) downto 0 do
+            CloseNode(L, N);
         if (Current <> nil) and DS.BookmarkValid(Current) then
           DS.GotoBookmark(Current)
         else
@@ -3201,10 +4160,25 @@ begin
       end;
     end;
     TWUIGridRows(FRows).TakeFrom(Rows);
-    FGroupStarts := GStarts;
-    FGroupKeys := GKeys;
-    FGroupHeads := GHeads;
-    FGroupInfos := GInfos;
+    // groupes natifs : ceux du dernier niveau ; chaque groupe porte sa ligne dans
+    // l'en-tête de son premier groupe natif
+    SetLength(Nodes, NodeCount);
+    FGroupStarts := nil;
+    FLeafNodes := nil;
+    for var I := 0 to NodeCount - 1 do
+      if Nodes[I].Level = High(GFs) then
+      begin
+        var Leaf := Length(FLeafNodes);
+        FLeafNodes := FLeafNodes + [I];
+        FGroupStarts := FGroupStarts + [Nodes[I].Start];
+        var P := I;
+        while (P >= 0) and (Nodes[P].Leaf < 0) do
+        begin
+          Nodes[P].Leaf := Leaf;
+          P := Nodes[P].Parent;
+        end;
+      end;
+    FNodes := Nodes;
     ShowGroups(Grouped);
     UpdateEmpty;
     QueueFooter;
@@ -3224,6 +4198,14 @@ begin
     Dec(FLoading);
     Inc(ReloadTicks, TStopwatch.GetTimeStamp - T0);
   end;
+  // détails ouverts : relus (données changées), ceux d'enregistrements disparus oubliés
+  if FRowDetails and (FDetails.Count > 0) then
+  begin
+    RefreshDetails;
+    RefillDetailRows(FDetails.Keys.ToArray);
+  end;
+  if FMultiSelect then
+    SelectionChanged;
 end;
 
 // Liste groupée (AGrouped) : CollectionViewSource dont chaque groupe est un PropertySet
@@ -3232,13 +4214,15 @@ end;
 // sélection et les conteneurs). Sinon : la collection des lignes, directement.
 const
   GroupGlyph: array[Boolean] of string = (#$E70D, #$E76C);   // déplié, replié
+  GroupIndent = 24;   // retrait d'un niveau de regroupement (DIP)
 
 procedure TWUIDataGrid.ShowGroups(AGrouped: Boolean);
 var
   Rows: TWUIGridRows;
   Groups: TWUIObjectVector;
   Members: TWUIGridGroupItems;
-  G: IInspectable;
+  Lines: TArray<TWUIObjectVector>;
+  G, L: IInspectable;
   N: Integer;
 begin
   Rows := TWUIGridRows(FRows);
@@ -3248,6 +4232,8 @@ begin
     FGroupStarts := nil;
     FGroupItems := nil;
     FGroupSets := nil;
+    FNodes := nil;
+    FLeafNodes := nil;
     UpdateGroupViews;
     if FGroupSource <> nil then
     begin
@@ -3261,26 +4247,43 @@ begin
   SetLength(FGroupFolded, N);
   SetLength(FGroupItems, N);
   SetLength(FGroupSets, N);
+  // lignes d'en-tête : une par groupe de chaque niveau, dans l'en-tête de son premier
+  // groupe natif (niveaux dans l'ordre)
+  SetLength(Lines, N);
+  for var I := 0 to N - 1 do
+    Lines[I] := TWUIObjectVector.Create;
+  for var I := 0 to High(FNodes) do
+  begin
+    L := WUINewPropertySet;
+    WUIPropSet(L, 'Key', FNodes[I].Head);
+    WUIPropSetObj(L, 'Info', WUIBoxString(FNodes[I].Info));   // même vide : clé liée
+    WUIPropSetObj(L, 'Indent', TPropertyValue.CreateDouble(FNodes[I].Level * GroupIndent));
+    WUIPropSet(L, 'Node', IntToStr(I));
+    FNodes[I].Line := L;
+    Lines[FNodes[I].Leaf].Append(L);
+  end;
   Groups := TWUIObjectVector.Create;
   for var I := 0 to N - 1 do
   begin
-    FGroupFolded[I] := FFolded.IndexOf(FGroupKeys[I]) >= 0;
     Members := TWUIGridGroupItems.Create;
     Members.FRows := Rows;
     Members.FKeep := Rows as IInterface;
     Members.FStart := FGroupStarts[I];
     Members.FCount := GroupEnd(I) - FGroupStarts[I];
-    Members.FFolded := FGroupFolded[I];
     FGroupItems[I] := Members;
     G := WUINewPropertySet;
-    WUIPropSet(G, 'Key', FGroupHeads[I]);
-    WUIPropSetObj(G, 'Info', WUIBoxString(FGroupInfos[I]));   // même vide : clé liée
-    WUIPropSet(G, 'Glyph', GroupGlyph[FGroupFolded[I]]);
+    WUIPropSet(G, 'Key', FNodes[FLeafNodes[I]].Head);
     WUIPropSet(G, 'GroupIndex', IntToStr(I));
+    WUIPropSetObj(G, 'Lines', Lines[I] as IInspectable);
     WUIPropSetObj(G, 'Items', FGroupItems[I]);
     FGroupSets[I] := G;
     Groups.Append(G);
   end;
+  // replis (gardés par valeurs) : lignes, en-têtes et groupes natifs sans lignes ; la
+  // collection n'est pas encore affichée, aucune notification
+  UpdateNodes(0, High(FNodes));
+  for var I := 0 to N - 1 do
+    TWUIGridGroupItems(FGroupItems[I] as TObject).FFolded := FGroupFolded[I];
   UpdateGroupViews;
   if FGroupSource = nil then
   begin
@@ -3387,9 +4390,9 @@ begin
   Result := (ListView as IItemContainerMapping).ContainerFromIndex(V);
 end;
 
-// Groupe dont l'en-tête contient AElement (contexte de données : PropertySet du
-// groupe) ; -1 : ailleurs
-function TWUIDataGrid.GroupOfElement(const AElement: IInspectable): Integer;
+// Groupe (FNodes) dont la ligne d'en-tête contient AElement (contexte de données :
+// PropertySet de la ligne, ou de l'en-tête du groupe natif) ; -1 : ailleurs
+function TWUIDataGrid.NodeOfElement(const AElement: IInspectable): Integer;
 var
   FE: IFrameworkElement;
   Map: IMap_2__HSTRING__IInspectable;
@@ -3397,15 +4400,76 @@ begin
   Result := -1;
   if not Supports(AElement, IFrameworkElement, FE) or not Supports(FE.DataContext, IMap_2__HSTRING__IInspectable, Map) then
     Exit;
-  if Map.HasKey(TWindowsString('GroupIndex')) then
+  if Map.HasKey(TWindowsString('Node')) then
+    Result := StrToIntDef(WUIUnboxString(Map.Lookup(TWindowsString('Node'))), -1)
+  else if Map.HasKey(TWindowsString('GroupIndex')) then
+  begin
     Result := StrToIntDef(WUIUnboxString(Map.Lookup(TWindowsString('GroupIndex'))), -1);
-  if Result > High(FGroupStarts) then
+    if (Result >= 0) and (Result <= High(FLeafNodes)) then
+      Result := FLeafNodes[Result]
+    else
+      Result := -1;
+  end;
+  if Result > High(FNodes) then
     Result := -1;
 end;
 
 function TWUIDataGrid.GetGroupCollapsed(AIndex: Integer): Boolean;
 begin
-  Result := (AIndex >= 0) and (AIndex <= High(FGroupFolded)) and FGroupFolded[AIndex];
+  Result := (AIndex >= 0) and (AIndex <= High(FLeafNodes)) and FNodes[FLeafNodes[AIndex]].Folded;
+end;
+
+// Lignes d'en-tête des groupes AFrom..ATo (un groupe et ceux qu'il contient, ou
+// tous) : masquées sous un groupe replié, chevron ; groupes natifs sans lignes
+// (FGroupFolded) et en-têtes vides. Les collections des groupes natifs ne sont pas
+// prévenues ici (ApplyFolded, après UpdateGroupViews)
+procedure TWUIDataGrid.UpdateNodes(AFrom, ATo: Integer);
+const
+  Vis: array[Boolean] of string = ('Visible', 'Collapsed');
+var
+  P: Integer;
+begin
+  for var I := Max(0, AFrom) to Min(ATo, High(FNodes)) do
+  begin
+    P := FNodes[I].Parent;
+    FNodes[I].Hidden := (P >= 0) and (FNodes[P].Hidden or FNodes[P].Folded);
+    WUIPropSet(FNodes[I].Line, 'Vis', Vis[FNodes[I].Hidden]);
+    WUIPropSet(FNodes[I].Line, 'Glyph', GroupGlyph[FNodes[I].Folded]);
+    // première ligne de l'en-tête d'un groupe natif : l'en-tête est vide sans elle
+    // (les lignes en dessous sont masquées avec elle)
+    if (P < 0) or (FNodes[P].Leaf <> FNodes[I].Leaf) then
+      WUIPropSet(FGroupSets[FNodes[I].Leaf], 'Shown', Vis[FNodes[I].Hidden]);
+    if FLeafNodes[FNodes[I].Leaf] = I then
+      FGroupFolded[FNodes[I].Leaf] := FNodes[I].Hidden or FNodes[I].Folded;
+  end;
+end;
+
+// Collections des groupes natifs AFrom..ATo vidées ou remplies selon FGroupFolded
+procedure TWUIDataGrid.ApplyFolded(AFrom, ATo: Integer);
+begin
+  for var I := Max(0, AFrom) to Min(ATo, High(FGroupItems)) do
+    TWUIGridGroupItems(FGroupItems[I] as TObject).SetFolded(FGroupFolded[I]);
+end;
+
+// Ligne ARow dans un groupe replié (lui ou au-dessus) : groupes dépliés
+procedure TWUIDataGrid.RevealRow(ARow: Integer);
+var
+  G, Nd: Integer;
+  Path: TArray<Integer>;
+begin
+  G := GroupOfRow(ARow);
+  if (G < 0) or not FGroupFolded[G] then
+    Exit;
+  Path := nil;
+  Nd := FLeafNodes[G];
+  while Nd >= 0 do
+  begin
+    if FNodes[Nd].Folded then
+      Path := [Nd] + Path;
+    Nd := FNodes[Nd].Parent;
+  end;
+  for Nd in Path do
+    SetNodeCollapsed(Nd, False);
 end;
 
 // Groupe replié ou déplié : seules ses lignes quittent ou rejoignent la vue (Reset de
@@ -3414,15 +4478,25 @@ end;
 // position de défilement tomberait dans le groupe suivant, le début du groupe est
 // d'abord ramené en haut
 procedure TWUIDataGrid.SetGroupCollapsed(AIndex: Integer; const Value: Boolean);
+begin
+  if (AIndex >= 0) and (AIndex <= High(FLeafNodes)) then
+    SetNodeCollapsed(FLeafNodes[AIndex], Value);
+end;
+
+// Groupe d'un niveau quelconque replié ou déplié : seules les lignes des groupes natifs
+// qu'il contient quittent ou rejoignent la vue (Reset de leurs collections) ; la ligne
+// courante est resélectionnée quand elle réapparaît. Groupe replié depuis un en-tête
+// collant (liste défilée dans le groupe) : la position de défilement tomberait plus
+// loin, le début du groupe est d'abord ramené en haut
+procedure TWUIDataGrid.SetNodeCollapsed(ANode: Integer; const Value: Boolean);
 var
-  I: Integer;
+  I, Last: Integer;
   Sticky: Boolean;
   Panel: IItemsStackPanel;
 begin
-  if (AIndex < 0) or (AIndex > High(FGroupFolded)) or (AIndex > High(FGroupItems)) or
-    (FGroupFolded[AIndex] = Value) then
+  if (ANode < 0) or (ANode > High(FNodes)) or (FNodes[ANode].Folded = Value) then
     Exit;
-  if (FEditor <> nil) and (GroupOfRow(FEditRow) = AIndex) then
+  if (FEditor <> nil) and (FEditRow >= FNodes[ANode].Start) and (FEditRow < FNodes[ANode].Stop) then
     EndEdit(True);
   Sticky := False;
   if Value and IsLive then
@@ -3430,17 +4504,22 @@ begin
       if Supports((ListView as IItemsControl).ItemsPanelRoot, IItemsStackPanel, Panel) then
       begin
         I := RowOfView(Panel.FirstVisibleIndex);
-        Sticky := (GroupOfRow(I) = AIndex) and (I > FGroupStarts[AIndex]);
+        Sticky := (I > FNodes[ANode].Start) and (I < FNodes[ANode].Stop);
       end;
     except
       Sticky := False;
     end;
-  FGroupFolded[AIndex] := Value;
-  I := FFolded.IndexOf(FGroupKeys[AIndex]);
+  FNodes[ANode].Folded := Value;
+  I := FFolded.IndexOf(FNodes[ANode].Key);
   if Value and (I < 0) then
-    FFolded.Add(FGroupKeys[AIndex])
+    FFolded.Add(FNodes[ANode].Key)
   else if not Value and (I >= 0) then
     FFolded.Delete(I);
+  // le groupe et ceux qu'il contient (à la suite, niveaux plus bas)
+  Last := ANode;
+  while (Last < High(FNodes)) and (FNodes[Last + 1].Level > FNodes[ANode].Level) do
+    Inc(Last);
+  UpdateNodes(ANode, Last);
   UpdateGroupViews;
   Inc(FSyncing);
   try
@@ -3448,14 +4527,49 @@ begin
     // au-dessus), le repli laisse alors l'en-tête à sa place
     if Sticky then
     begin
-      (ListView as IListViewBase).ScrollIntoView(TWUIGridRows(FRows).GetAt(FGroupStarts[AIndex]),
+      (ListView as IListViewBase).ScrollIntoView(TWUIGridRows(FRows).GetAt(FNodes[ANode].Start),
         ScrollIntoViewAlignment.Leading);
       (ListView as IUIElement).UpdateLayout;
     end;
-    TWUIGridGroupItems(FGroupItems[AIndex] as TObject).SetFolded(Value);
-    WUIPropSet(FGroupSets[AIndex], 'Glyph', GroupGlyph[Value]);
+    ApplyFolded(FNodes[ANode].Leaf, FNodes[Last].Leaf);
     I := IndexOfCurrent;
-    if not Value and (GroupOfRow(I) = AIndex) then
+    if not Value and (I >= FNodes[ANode].Start) and (I < FNodes[ANode].Stop) and (ViewIndex(I) >= 0) then
+      SelectRowLive(I, True);
+  finally
+    Dec(FSyncing);
+  end;
+end;
+
+// Tous les groupes de tous les niveaux : un seul passage
+procedure TWUIDataGrid.SetAllCollapsed(const Value: Boolean);
+var
+  I: Integer;
+begin
+  if FNodes = nil then
+    Exit;
+  if FEditor <> nil then
+    EndEdit(True);
+  for I := 0 to High(FNodes) do
+  begin
+    FNodes[I].Folded := Value;
+    if Value then
+      FFolded.Add(FNodes[I].Key);
+  end;
+  if not Value then
+    FFolded.Clear;
+  UpdateNodes(0, High(FNodes));
+  UpdateGroupViews;
+  Inc(FSyncing);
+  try
+    // tout replié : liste ramenée en haut (en-têtes du premier niveau)
+    if Value and IsLive and (TWUIGridRows(FRows).FCount > 0) then
+    begin
+      (ListView as IListViewBase).ScrollIntoView(TWUIGridRows(FRows).GetAt(0), ScrollIntoViewAlignment.Leading);
+      (ListView as IUIElement).UpdateLayout;
+    end;
+    ApplyFolded(0, High(FGroupItems));
+    I := IndexOfCurrent;
+    if not Value and (I >= 0) then
       SelectRowLive(I, True);
   finally
     Dec(FSyncing);
@@ -3464,14 +4578,12 @@ end;
 
 procedure TWUIDataGrid.CollapseAllGroups;
 begin
-  for var I := 0 to High(FGroupFolded) do
-    SetGroupCollapsed(I, True);
+  SetAllCollapsed(True);
 end;
 
 procedure TWUIDataGrid.ExpandAllGroups;
 begin
-  for var I := 0 to High(FGroupFolded) do
-    SetGroupCollapsed(I, False);
+  SetAllCollapsed(False);
 end;
 
 // En-tête d'un groupe : titre de la colonne, valeur, nombre de lignes
@@ -3539,8 +4651,17 @@ end;
 
 // Ligne AIndex relue depuis l'enregistrement courant ; réalisée : cellules à jour
 procedure TWUIDataGrid.RefreshRowLive(AIndex: Integer; const DS: TDataSet);
+var
+  D: TWUIGridDetail;
 begin
   FillRow(FRows, AIndex, DS, ShownFields(DS));
+  // détail ouvert : relu (le DataSet est sur l'enregistrement de la ligne)
+  if FRowDetails and (FDetails.Count > 0) and (AIndex < FBookmarks.Count) and
+    (Length(FBookmarks[AIndex]) > 0) and FDetails.TryGetValue(BookmarkKey(FBookmarks[AIndex]), D) then
+  begin
+    D.Xaml := DetailXamlOf(D.Mark);
+    FDetails[BookmarkKey(FBookmarks[AIndex])] := D;
+  end;
   FillContainer(RowContainer(AIndex), AIndex);
 end;
 
@@ -3709,9 +4830,10 @@ begin
     Sel := ListView as Primitives_ISelector;
     // sélection multiple : la ligne active fait déjà partie de la sélection,
     // SelectedIndex la remplacerait par cette seule ligne. Ligne d'un groupe replié
-    // (ViewIndex = -1) : aucune ligne sélectionnée
+    // (ViewIndex = -1) : aucune ligne sélectionnée. Cases à cocher : seules les lignes
+    // cochées par l'utilisateur sont sélectionnées, la ligne active n'est pas cochée d'office
     if FSelectable and (RowOfView(Sel.SelectedIndex) <> AIndex) and not (FMultiSelect and
-      (IsRowSelected(AIndex) or (AKeepSel and (GetSelCount > 1)))) then
+      (FCheckBoxes or IsRowSelected(AIndex) or (AKeepSel and (GetSelCount > 1)))) then
       Sel.SelectedIndex := ViewIndex(AIndex);
     Vec := RowVector;
     if (Vec <> nil) and (AIndex >= 0) and (Cardinal(AIndex) < Vec.Size) then
@@ -3813,6 +4935,7 @@ begin
       end;
     end;
   end;
+  SelectionChanged;
   if Assigned(FOnChange) then
     FOnChange(Self);
 end;
@@ -3882,9 +5005,32 @@ end;
 // défilement (ViewChanging, image par image) et à la fin (ViewChanged)
 procedure TWUIDataGrid.ScrollChanged(AOffset: Double);
 begin
-  if (FFrozen = 0) or (AOffset = FScrollX) then
+  if not TracksScroll or (AOffset = FScrollX) then
     Exit;
   FScrollX := AOffset;
+  ApplyFreeze;
+end;
+
+// Colonnes « * » mises en page (en-têtes à une nouvelle largeur) : positions réelles
+// des colonnes, puis colonnes figées et rognage refaits partout
+procedure TWUIDataGrid.StarColumnsArranged;
+begin
+  if not TracksScroll or not IsLive then
+    Exit;
+  var Defs := (HeaderPanel as IGrid).ColumnDefinitions;
+  if Integer(Defs.Size) < Length(FShown) then
+    Exit;
+  var X: Double := 0;
+  for var I := 0 to High(FShown) do
+  begin
+    FColLeft[I] := X;
+    X := X + (Defs.GetAt(I) as IColumnDefinition).ActualWidth;
+  end;
+  FColLeft[Length(FShown)] := X;
+  for var I := 0 to High(FRowChildLeft) do
+    FRowChildLeft[I] := -1;
+  for var I := 0 to High(FClipState) do
+    FClipState[I] := -1;
   ApplyFreeze;
 end;
 
@@ -3933,6 +5079,58 @@ end;
 
 // Panneau en colonnes (en-têtes, pied) : enfants d'une colonne figée décalés, ceux
 // des autres rognés ; positions lues sur le panneau (Padding compris)
+function TWUIDataGrid.ColumnBand(ACol: TWUIDataGridColumn): string;
+begin
+  Result := ACol.Band.Trim;
+  if (Result <> '') or (FBandSpec = '') then
+    Exit;
+  for var Part in FBandSpec.Split(['|']) do
+  begin
+    var Eq := Part.IndexOf('=');
+    if Eq <= 0 then
+      Continue;
+    for var F in Part.Substring(Eq + 1).Split([';', ',']) do
+      if SameText(F.Trim, ACol.FieldName) then
+        Exit(Part.Substring(0, Eq).Trim);
+  end;
+end;
+
+procedure TWUIDataGrid.SetBandSpec(const Value: string);
+begin
+  if FBandSpec = Value then
+    Exit;
+  FBandSpec := Value;
+  ColumnsChanged;
+end;
+
+function TWUIDataGrid.BandsOf(const ACols: TArray<TWUIDataGridColumn>;
+  ASplitAt: Integer): TArray<TWUIGridBand>;
+var
+  B: TWUIGridBand;
+  Names: TArray<string>;
+begin
+  Result := nil;
+  SetLength(Names, Length(ACols));
+  for var K := 0 to High(ACols) do
+    Names[K] := ColumnBand(ACols[K]);
+  var I := 0;
+  while I <= High(ACols) do
+  begin
+    if Names[I] = '' then
+    begin
+      Inc(I);
+      Continue;
+    end;
+    B.Start := I;
+    B.Title := Names[I];
+    Inc(I);
+    while (I <= High(ACols)) and (I <> ASplitAt) and SameText(Names[I], B.Title) do
+      Inc(I);
+    B.Count := I - B.Start;
+    Result := Result + [B];
+  end;
+end;
+
 procedure TWUIDataGrid.FreezePanel(const APanel: IPanel);
 var
   Kids: IVector_1__IUIElement;
@@ -3944,10 +5142,18 @@ begin
     Exit;
   Edge := (APanel as IGrid).Padding.Left + FColLeft[FFrozen] + FScrollX;
   Kids := APanel.Children as IVector_1__IUIElement;
+  // bandes de l'en-tête : sur plusieurs colonnes, mais jamais à cheval sur FFrozen
+  var BandLo := MaxInt;
+  var BandHi := -1;
+  if (FBands <> nil) and (WUIIdentityOf(APanel) = WUIIdentityOf(HeaderPanel)) then
+  begin
+    BandLo := FBandFirst;
+    BandHi := FBandFirst + High(FBands);
+  end;
   for var I := 0 to Integer(Kids.Size) - 1 do
   begin
     E := Kids.GetAt(I);
-    if TGrid.GetColumnSpan(E as IFrameworkElement) > 1 then
+    if (TGrid.GetColumnSpan(E as IFrameworkElement) > 1) and ((I < BandLo) or (I > BandHi)) then
       Continue;
     Col := TGrid.GetColumn(E as IFrameworkElement);
     if Col < FFrozen then
@@ -3961,7 +5167,12 @@ end;
 // chaque enfant lues une fois (même modèle pour toutes les lignes) ; seuls les enfants
 // des colonnes figées et de celles qui passent sous elles changent (AForce : tous,
 // ligne réalisée à l'instant). Éditeur ajouté à la ligne : décalé s'il est figé.
-procedure TWUIDataGrid.FreezeRow(const ARoot: IUIElement; AForce: Boolean);
+function TWUIDataGrid.TracksScroll: Boolean;
+begin
+  Result := (FFrozen > 0) or FCheckShift or FOwnMarks;
+end;
+
+procedure TWUIDataGrid.FreezeRow(const AContainer, ARoot: IUIElement; AForce: Boolean);
 var
   Kids: IVector_1__IUIElement;
   E: IUIElement;
@@ -3970,23 +5181,38 @@ var
 begin
   if ARoot = nil then
     Exit;
+  // cases natives (dessinées par le conteneur de la ligne, ListViewItemPresenter) :
+  // conteneur décalé du défilement, son contenu ramené d'autant ; case, repère de
+  // sélection et fond restent à gauche, cellules à leur place (rognées sous la case)
+  if FCheckShift and (AContainer <> nil) then
+  begin
+    ShiftElement(AContainer, FScrollX);
+    ShiftElement(ARoot, -FScrollX);
+  end;
   Kids := (ARoot as IPanel).Children as IVector_1__IUIElement;
   N := Integer(Kids.Size);
   if FRowChildCol = nil then
   begin
     SetLength(FRowChildCol, N);
     SetLength(FRowChildLeft, N);
+    // chevron du détail (FillDetail) : toujours à gauche, comme une colonne figée
+    var DetailBtn := -1;
+    if FRowDetails then
+      DetailBtn := Length(FShown) * (1 + Ord(FStyled)) + (Length(FShown) + 1) * Ord(FGridLines);
     for var I := 0 to N - 1 do
     begin
       E := Kids.GetAt(I);
-      if TGrid.GetColumnSpan(E as IFrameworkElement) > 1 then
+      if (DetailBtn >= 0) and ((I = DetailBtn) or FOwnMarks and (I = DetailBtn + 2)) then
+        FRowChildCol[I] := -2
+      else if TGrid.GetColumnSpan(E as IFrameworkElement) > 1 then
         FRowChildCol[I] := -1
       else
         FRowChildCol[I] := TGrid.GetColumn(E as IFrameworkElement);
       FRowChildLeft[I] := -1;
     end;
   end;
-  Edge := FColLeft[FFrozen] + FScrollX;
+  // positions des enfants comptées depuis la ligne : retrait du chevron compris
+  Edge := FDetailPad + FColLeft[FFrozen] + FScrollX;
   for var I := 0 to N - 1 do
   begin
     E := Kids.GetAt(I);
@@ -3998,8 +5224,21 @@ begin
       Continue;
     end;
     Col := FRowChildCol[I];
-    if Col < 0 then
+    if Col = -2 then
+    begin
+      ShiftElement(E, FScrollX);
       Continue;
+    end;
+    // sur plusieurs colonnes (détail, traits) : rognés sous la case de la ligne
+    if Col < 0 then
+    begin
+      if FCheckShift then
+        ClipElement(E, FScrollX - E.ActualOffset.X)
+      else if FOwnMarks then   // sous la case ou le repère et le chevron, gardés à gauche ;
+        ClipElement(E, FScrollX);   // ils partent de la colonne 0 (position pas encore lue
+                                    // tant que le détail est masqué)
+      Continue;
+    end;
     if Col < FFrozen then
     begin
       ShiftElement(E, FScrollX);
@@ -4014,7 +5253,7 @@ begin
         FRowChildLeft[I] := E.ActualOffset.X;
     ColEdge := FRowChildLeft[I];
     if ColEdge < 0 then
-      ColEdge := FColLeft[Col];
+      ColEdge := FDetailPad + FColLeft[Col];
     ClipElement(E, Edge - ColEdge);
   end;
 end;
@@ -4030,7 +5269,7 @@ var
   Edge: Double;
   Old: TArray<Integer>;
 begin
-  if (FFrozen = 0) or not IsLive then
+  if not TracksScroll or not IsLive then
     Exit;
   // état de chaque colonne qui défile : visible, en partie ou tout entière sous les
   // colonnes figées ; une colonne qui change d'état est refaite partout
@@ -4064,7 +5303,7 @@ begin
       if Supports(C, IListViewHeaderItem) then
         ShiftElement(Root, FScrollX)
       else
-        FreezeRow(Root, False);
+        FreezeRow(C, Root, False);
     end;
   end;
 end;
@@ -4253,7 +5492,8 @@ begin
   // colonnes de la Grid de la ligne : toute la largeur de chaque cellule (le contenu,
   // texte court aligné à droite par exemple, n'en couvre qu'une partie)
   Defs := (Root as IGrid).ColumnDefinitions;
-  X := Root.TransformToVisual(LV).TransformPoint(TPointF.Create(0, 0)).X;
+  // colonnes après le retrait du chevron (RowDetails)
+  X := Root.TransformToVisual(LV).TransformPoint(TPointF.Create(0, 0)).X + FDetailPad;
   // colonnes figées : affichées décalées du défilement, au-dessus des autres
   if FFrozen > 0 then
   begin
@@ -4280,6 +5520,27 @@ begin
   end;
 end;
 
+// Élément dans la zone du détail d'une ligne (Border « WUIGridDetail » du modèle)
+function InDetail(const AElement: IInspectable): Boolean;
+var
+  D: IDependencyObject;
+  FE: IFrameworkElement;
+begin
+  Result := False;
+  if not Supports(AElement, IDependencyObject, D) then
+    Exit;
+  for var I := 1 to 40 do
+  begin
+    if Supports(D, IFrameworkElement, FE) and (WUITakeHString(FE.Name) = 'WUIGridDetail') then
+      Exit(True);
+    if Supports(D, IListViewItem) then
+      Exit;
+    D := TVisualTreeHelper.GetParent(D);
+    if D = nil then
+      Exit;
+  end;
+end;
+
 // Clic sur une cellule : signalé après la sélection native de la ligne (file du kit) ;
 // cellule retenue pour le double-clic (édition en place)
 procedure TWUIDataGrid.CellTapped(const E: Input_ITappedRoutedEventArgs);
@@ -4292,15 +5553,18 @@ begin
   // en-tête de groupe : replié ou déplié
   if (FGroupSource <> nil) and (E <> nil) then
   begin
-    var G := GroupOfElement((E as IRoutedEventArgs).OriginalSource);
-    if G >= 0 then
+    var Nd := NodeOfElement((E as IRoutedEventArgs).OriginalSource);
+    if Nd >= 0 then
     begin
       E.Handled := True;
-      SetGroupCollapsed(G, not FGroupFolded[G]);
+      SetNodeCollapsed(Nd, not FNodes[Nd].Folded);
       Exit;
     end;
   end;
   if (not Assigned(FOnCellClick) and FReadOnly) or not IsLive or (E = nil) then
+    Exit;
+  // clic dans le détail d'une ligne : pas une cellule
+  if FRowDetails and InDetail((E as IRoutedEventArgs).OriginalSource) then
     Exit;
   try
     if not CellAt(E.GetPosition(ListView as IUIElement), Row, ColIdx) then
@@ -4367,6 +5631,7 @@ begin
   if (Row < 0) or IsRowSelected(Row) then
     Exit;
   RowIndex := Row;
+  SelectionChanged;
   if Assigned(FOnChange) then
     FOnChange(Self);
 end;
@@ -4609,6 +5874,54 @@ begin
   Result := (Block as IUIElement).DesiredSize.Width;
 end;
 
+// Largeur d'une colonne automatique, assez large pour les données et pour le titre (en
+// gras, avec la flèche de tri). Estimation au nombre de caractères ; AMeasure : titre
+// et texte type mesurés par WinUI (date ou heure au format du champ, chiffres pour un
+// nombre), la colonne n'est jamais plus étroite que l'estimation. Mesure impossible :
+// AMeasure passe à False, estimation seule pour les champs suivants
+function TWUIDataGrid.FieldWidth(AField: TField; var AMeasure: Boolean): Integer;
+const
+  SampleDate = 36797;          // 28/09/2000 : jour et mois à deux chiffres, mois long
+  SampleTime = 0.998171296;    // 23:57:22
+var
+  Fmt, Sample: string;
+  W: Double;
+  FunnelPad: Integer;
+begin
+  // titre : place de l'entonnoir (ColumnFilter : bouton de 26 et marge de 8)
+  FunnelPad := 34 * Ord(FColumnFilter);
+  Result := EnsureRange(Max(AField.DisplayWidth * 7 + 16,
+    Length(AField.DisplayLabel) * 8 + 2 * FCellPadding + 12), 60, 320);
+  if not AMeasure then
+    Exit;
+  Sample := '';
+  if AField is TDateTimeField then
+  begin
+    Fmt := TDateTimeField(AField).DisplayFormat;
+    if Fmt = '' then
+      if AField is TDateField then
+        Fmt := FormatSettings.ShortDateFormat
+      else if AField is TTimeField then
+        Fmt := FormatSettings.LongTimeFormat
+      else
+        Fmt := FormatSettings.ShortDateFormat + ' ' + FormatSettings.LongTimeFormat;
+    Sample := FormatDateTime(Fmt, SampleDate + SampleTime);
+  end
+  else if AField is TSQLTimeStampField then
+    Sample := FormatDateTime(FormatSettings.ShortDateFormat + ' ' +
+      FormatSettings.LongTimeFormat, SampleDate + SampleTime)
+  else if (AField is TNumericField) and not (AField is TAutoIncField) then
+    Sample := StringOfChar('0', AField.DisplayWidth);
+  try
+    W := MeasureText(AField.DisplayLabel + SortUp, True) + 2 * FCellPadding + 8 + FunnelPad;
+    if Sample <> '' then
+      W := Max(W, MeasureText(Sample, False) + 2 * FCellPadding + 6);
+    Result := Max(Result, EnsureRange(Ceil(W), 60, 320));
+  except
+    AMeasure := False;
+  end;
+end;
+
 // Largeur ajustée de la colonne affichée ACol : titre (avec la place de la flèche de
 // tri) et textes des lignes chargées. Police proportionnelle : seuls les textes les
 // plus longs (en caractères) sont mesurés.
@@ -4621,9 +5934,11 @@ var
   MaxLen, Count: Integer;
   W: Double;
   T: string;
+  FunnelPad: Integer;
 begin
+  FunnelPad := 34 * Ord(FColumnFilter);   // entonnoir du titre
   Col := FShown[ACol];
-  W := MeasureText(Col.DisplayTitle + SortUp, True) + 2 * FCellPadding + 8;
+  W := MeasureText(Col.DisplayTitle + SortUp, True) + 2 * FCellPadding + 8 + FunnelPad;
   Rows := TWUIGridRows(FRows);
   if Rows <> nil then
     case Col.Kind of
@@ -4786,13 +6101,28 @@ begin
           SortBy('', False);
           LayoutChanged;
         end);
-      AddItem(XT(SGroupBy), '&#xE8A9;', (C.Kind in [ckText, ckCheck]) and not SameText(F, FGroupField),
+      AddItem(XT(SGroupBy), '&#xE8A9;', (C.Kind in [ckText, ckCheck]) and
+        not ((Length(FGroupLevels) = 1) and SameText(F, FGroupLevels[0].FieldName)),
         procedure
         begin
           GroupBy(F, False);
           LayoutChanged;
         end);
-      if FGroupField <> '' then
+      if (FGroupLevels <> nil) and (C.Kind in [ckText, ckCheck]) and (GroupLevelOf(F) < 0) then
+        AddItem(XT(SGroupAdd), '&#xE710;', True,
+          procedure
+          begin
+            AddGroupLevel(F, False);
+            LayoutChanged;
+          end);
+      if (Length(FGroupLevels) > 1) and (GroupLevelOf(F) >= 0) then
+        AddItem(XT(SGroupRemove), '', True,
+          procedure
+          begin
+            RemoveGroupLevel(F);
+            LayoutChanged;
+          end);
+      if FGroupLevels <> nil then
       begin
         AddItem(XT(SUngroup), '', True,
           procedure
@@ -4827,11 +6157,8 @@ begin
           MoveColumn(ACol, ACol + 1);
         end);
     end;
-    // colonnes figées : grille qui défile en largeur (toutes les colonnes en pixels)
-    var AllFixed := Shown > 1;
-    for var K := 0 to Shown - 1 do
-      AllFixed := AllFixed and (FShown[K].Width > 0);
-    if AllFixed then
+    // colonnes figées (la grille défile en largeur)
+    if Shown > 1 then
     begin
       SB.Append('<MenuFlyoutSeparator/>');
       Actions := Actions + [nil];
@@ -4849,6 +6176,23 @@ begin
             LayoutChanged;
           end);
     end;
+    // détail dépliable : toutes les lignes lues (DetailSingle : une seule dépliée à la fois)
+    if FRowDetails then
+    begin
+      SB.Append('<MenuFlyoutSeparator/>');
+      Actions := Actions + [nil];
+      if not FDetailSingle then
+        AddItem(XT(SExpandDetails), '&#xE70D;', FDetails.Count < FBookmarks.Count,
+          procedure
+          begin
+            ExpandAllDetails;
+          end);
+      AddItem(XT(SCollapseDetails), '&#xE76C;', FDetails.Count > 0,
+        procedure
+        begin
+          CollapseAllDetails;
+        end);
+    end;
     // une case par colonne ; la dernière colonne affichée ne peut pas être masquée
     SB.Append('<MenuFlyoutSeparator/>');
     Actions := Actions + [nil];
@@ -4864,7 +6208,7 @@ begin
       begin
         ResetLayout;
       end);
-    if FFilters.Count > 0 then
+    if (FFilters.Count > 0) or HasExtraFilter then
       AddItem(XT(SClearFilters), '&#xE894;', True,
         procedure
         begin
@@ -5130,7 +6474,10 @@ begin
   Src := FColumns;
   if Src.Count = 0 then
   begin
-    BuildAutoColumns;
+    // grille affichée : colonnes automatiques à jour (refaites avec le XAML), les
+    // refaire libérerait celles de FShown
+    if (FAutoColumns.Count = 0) or not IsLive then
+      BuildAutoColumns;
     Src := FAutoColumns;
   end;
   Root := TJSONObject.Create;
@@ -5139,8 +6486,13 @@ begin
     Root.AddPair('sort', GetSortField);
     Root.AddPair('desc', TJSONBool.Create(GetSortDesc));
     Root.AddPair('order', GetSortOrder);
-    Root.AddPair('group', FGroupField);
-    Root.AddPair('groupDesc', TJSONBool.Create(FGroupDesc));
+    // group / groupDesc : premier niveau (dispositions d'avant les niveaux) ; groups : tous
+    if FGroupLevels <> nil then
+      Root.AddPair('group', FGroupLevels[0].FieldName)
+    else
+      Root.AddPair('group', '');
+    Root.AddPair('groupDesc', TJSONBool.Create(GetGroupDesc));
+    Root.AddPair('groups', GetGroupField);
     Root.AddPair('frozen', TJSONNumber.Create(FFrozenColumns));
     Arr := TJSONArray.Create;
     for var I := 0 to Src.Count - 1 do
@@ -5224,8 +6576,14 @@ begin
       end;
     // colonnes figées (dispositions d'avant : réglage gardé)
     SetFrozenColumns(TJSONObject(Root).GetValue<Integer>('frozen', FFrozenColumns));
-    FGroupField := TJSONObject(Root).GetValue<string>('group', '');
-    FGroupDesc := TJSONObject(Root).GetValue<Boolean>('groupDesc', False);
+    var Groups := TJSONObject(Root).GetValue<string>('groups', #1);
+    if Groups = #1 then
+    begin
+      Groups := TJSONObject(Root).GetValue<string>('group', '');
+      if (Groups <> '') and TJSONObject(Root).GetValue<Boolean>('groupDesc', False) then
+        Groups := Groups + ':D';
+    end;
+    FGroupLevels := ParseSortOrder(Groups);
     var Order := TJSONObject(Root).GetValue<string>('order', #1);
     if Order = #1 then
     begin
@@ -5308,7 +6666,7 @@ var
 begin
   Result := False;
   DS := DataSet;
-  if (DS = nil) or not DS.Active or ((FPendingSort = '') and (FGroupField = '')) then
+  if (DS = nil) or not DS.Active or ((FPendingSort = '') and (FGroupLevels = nil)) then
     Exit;
   Keys := FSortKeys;
   if FPendingSort <> '' then
@@ -5345,9 +6703,9 @@ var
 begin
   if AFieldName = '' then
     Exit;
-  if SameText(AFieldName, FGroupField) then
+  if GroupLevelOf(AFieldName) >= 0 then
   begin
-    GroupBy(FGroupField, ADescending);
+    AddGroupLevel(AFieldName, ADescending);
     Exit;
   end;
   Keys := Copy(FSortKeys);
@@ -5374,11 +6732,37 @@ end;
 
 procedure TWUIDataGrid.GroupBy(const AFieldName: string; ADescending: Boolean);
 begin
-  // autre champ : les groupes repliés n'ont plus de sens
-  if not SameText(AFieldName, FGroupField) then
+  if AFieldName = '' then
+    SetGroupLevels(nil)
+  else
+    SetGroupLevels([SortKey(AFieldName, ADescending)]);
+end;
+
+// Niveaux de regroupement (champs vides et doublons écartés) ; DataSet trié d'abord
+// sur eux, puis rechargé
+procedure TWUIDataGrid.SetGroupLevels(const ALevels: TArray<TWUIGridSortKey>);
+var
+  Levels: TArray<TWUIGridSortKey>;
+  Same: Boolean;
+begin
+  Levels := nil;
+  for var K in ALevels do
+    if K.FieldName <> '' then
+    begin
+      var Dup := False;
+      for var K2 in Levels do
+        Dup := Dup or SameText(K2.FieldName, K.FieldName);
+      if not Dup then
+        Levels := Levels + [K];
+    end;
+  // autres champs : les groupes repliés n'ont plus de sens (ordre seul : gardés)
+  Same := Length(Levels) = Length(FGroupLevels);
+  if Same then
+    for var I := 0 to High(Levels) do
+      Same := Same and SameText(Levels[I].FieldName, FGroupLevels[I].FieldName);
+  if not Same then
     FFolded.Clear;
-  FGroupField := AFieldName;
-  FGroupDesc := ADescending and (AFieldName <> '');
+  FGroupLevels := Levels;
   if csLoading in ComponentState then
     Exit;
   // DataSet fermé : groupes faits à son ouverture
@@ -5389,10 +6773,78 @@ begin
   end;
 end;
 
-procedure TWUIDataGrid.SetGroupField(const Value: string);
+procedure TWUIDataGrid.AddGroupLevel(const AFieldName: string; ADescending: Boolean);
+var
+  Levels: TArray<TWUIGridSortKey>;
+  I: Integer;
 begin
-  if Value <> FGroupField then
-    GroupBy(Value, False);
+  if AFieldName = '' then
+    Exit;
+  Levels := Copy(FGroupLevels);
+  I := GroupLevelOf(AFieldName);
+  if I >= 0 then
+    Levels[I].Descending := ADescending
+  else
+    Levels := Levels + [SortKey(AFieldName, ADescending)];
+  SetGroupLevels(Levels);
+end;
+
+procedure TWUIDataGrid.RemoveGroupLevel(const AFieldName: string);
+var
+  Levels: TArray<TWUIGridSortKey>;
+  I: Integer;
+begin
+  I := GroupLevelOf(AFieldName);
+  if I < 0 then
+    Exit;
+  Levels := Copy(FGroupLevels);
+  Delete(Levels, I, 1);
+  SetGroupLevels(Levels);
+end;
+
+function TWUIDataGrid.GroupLevelOf(const AFieldName: string): Integer;
+begin
+  for var I := 0 to High(FGroupLevels) do
+    if SameText(FGroupLevels[I].FieldName, AFieldName) then
+      Exit(I);
+  Result := -1;
+end;
+
+function TWUIDataGrid.GetGroupField: string;
+begin
+  Result := '';
+  for var K in FGroupLevels do
+  begin
+    if Result <> '' then
+      Result := Result + ';';
+    Result := Result + K.FieldName;
+    if K.Descending then
+      Result := Result + ':D';
+  end;
+end;
+
+procedure TWUIDataGrid.SetGroupField(const Value: string);
+var
+  Levels: TArray<TWUIGridSortKey>;
+  S: string;
+begin
+  Levels := ParseSortOrder(Value);
+  S := '';
+  for var K in Levels do
+  begin
+    if S <> '' then
+      S := S + ';';
+    S := S + K.FieldName;
+    if K.Descending then
+      S := S + ':D';
+  end;
+  if S <> GetGroupField then
+    SetGroupLevels(Levels);
+end;
+
+function TWUIDataGrid.GetGroupDesc: Boolean;
+begin
+  Result := (FGroupLevels <> nil) and FGroupLevels[0].Descending;
 end;
 
 procedure TWUIDataGrid.SaveLayout(AIni: TCustomIniFile; const ASection, AIdent: string);
@@ -5462,21 +6914,44 @@ end;
 { Mise en forme conditionnelle (OnGetCellStyle) }
 
 procedure TWUIDataGrid.SetOnGetCellStyle(const Value: TWUIDataGridStyleEvent);
-var
-  Had: Boolean;
 begin
-  Had := Assigned(FOnGetCellStyle);
   FOnGetCellStyle := Value;
-  // fonds de cellule ajoutés au modèle de ligne ou retirés
-  if Had <> Assigned(Value) then
+  CellStylesChanged;
+end;
+
+procedure TWUIDataGrid.CellStylesChanged;
+begin
+  // fonds de cellule (et barres) ajoutés au modèle de ligne ou retirés
+  if (HasCellStyles <> FStyled) or (FStyled and (HasCellBars <> FBarred)) then
     ColumnsChanged
   else if IsLive then
     ReloadAll;
 end;
 
+function TWUIDataGrid.HasCellStyles: Boolean;
+begin
+  Result := Assigned(FOnGetCellStyle);
+end;
+
+procedure TWUIDataGrid.RowsReloading;
+begin
+end;
+
+function TWUIDataGrid.HasCellBars: Boolean;
+begin
+  Result := False;
+end;
+
+procedure TWUIDataGrid.GetCellStyle(Column: TWUIDataGridColumn; Field: TField; var AStyle: TWUIGridCellStyle);
+begin
+  if Assigned(FOnGetCellStyle) then
+    FOnGetCellStyle(Self, Column, Field, AStyle);
+end;
+
 // Rangement : bits 0-2 ton du texte, 3-5 ton du fond, 6 gras, 7 italique, 8-19 et
-// 20-31 couleur du texte et du fond (index + 1 dans FStyleColors, 0 : aucune)
-function TWUIDataGrid.PackStyle(const AStyle: TWUIGridCellStyle): Cardinal;
+// 20-31 couleur du texte et du fond (index + 1 dans FStyleColors, 0 : aucune), 32-39
+// barre de données (centièmes + 1, 0 : aucune), 40-42 ton de la barre
+function TWUIDataGrid.PackStyle(const AStyle: TWUIGridCellStyle): UInt64;
 
   function ColorIndex(AColor: TColor): Cardinal;
   var
@@ -5497,7 +6972,10 @@ function TWUIDataGrid.PackStyle(const AStyle: TWUIGridCellStyle): Cardinal;
 begin
   Result := Cardinal(Ord(AStyle.Tone)) or (Cardinal(Ord(AStyle.BackTone)) shl 3) or
     (Cardinal(Ord(AStyle.Bold)) shl 6) or (Cardinal(Ord(AStyle.Italic)) shl 7) or
-    (ColorIndex(AStyle.TextColor) shl 8) or (ColorIndex(AStyle.Background) shl 20);
+    (ColorIndex(AStyle.TextColor) shl 8) or (UInt64(ColorIndex(AStyle.Background)) shl 20);
+  if FBarred and (AStyle.Bar > 0) then
+    Result := Result or (UInt64(EnsureRange(Round(AStyle.Bar * 100), 0, 100) + 1) shl 32) or
+      (UInt64(Ord(AStyle.BarTone)) shl 40);
 end;
 
 function TWUIDataGrid.StyleBrush(AIndex: Integer): IInspectable;
@@ -5531,13 +7009,47 @@ begin
     end;
 end;
 
+function TWUIDataGrid.BarStyle(ATone: TWUIGridCellTone): IInspectable;
+begin
+  Result := FBarStyles[ATone];
+  if Result = nil then
+    try
+      Result := ((ListView as IFrameworkElement).Resources as IMap_2__IInspectable__IInspectable)
+        .Lookup(WUIBoxString('WUIGridR' + IntToStr(Ord(ATone))));
+      FBarStyles[ATone] := Result;
+    except
+      Result := nil;
+    end;
+end;
+
 // Mise en forme d'une cellule réalisée (recyclée : tout est reposé ou effacé)
-procedure TWUIDataGrid.ApplyCellStyle(const ACell, ABack: IUIElement; AText: Boolean; AStyle: Cardinal);
+procedure TWUIDataGrid.ApplyCellStyle(const ACell, ABack: IUIElement; AText: Boolean; AStyle: UInt64);
 var
   Block: ITextBlock;
   Weight: Winapi.UI.Text.FontWeight;
   Idx: Integer;
+  Bar: IUIElement;
+  Scale: IScaleTransform;
+  Pct: Integer;
 begin
+  // barre de données : longueur relative (ScaleTransform), style du ton
+  if FBarred then
+  begin
+    Bar := (ABack as IBorder).Child;
+    if (Bar <> nil) and Supports(Bar.RenderTransform, IScaleTransform, Scale) then
+    begin
+      Pct := (AStyle shr 32) and $FF;
+      // 0 % : pas de barre (échelle nulle : transformation non inversible)
+      if Pct > 1 then
+      begin
+        Scale.ScaleX := (Pct - 1) / 100;
+        (Bar as IFrameworkElement).Style := BarStyle(TWUIGridCellTone((AStyle shr 40) and 7)) as IStyle;
+        Bar.put_Visibility(Winapi.Microsoft.CommonTypes.Visibility.Visible);
+      end
+      else
+        Bar.put_Visibility(Winapi.Microsoft.CommonTypes.Visibility.Collapsed);
+    end;
+  end;
   if AText and Supports(ACell, ITextBlock, Block) then
   begin
     Idx := (AStyle shr 8) and $FFF;
@@ -5558,7 +7070,7 @@ begin
     else
       Block.put_FontStyle(Winapi.CommonTypes.FontStyle.Normal);
   end;
-  Idx := AStyle shr 20;
+  Idx := (AStyle shr 20) and $FFF;
   if Idx > 0 then
     (ABack as IBorder).Background := StyleBrush(Idx - 1) as IBrush
   else
@@ -5612,6 +7124,69 @@ begin
   ColumnsChanged;
 end;
 
+procedure TWUIDataGrid.BeginDataScan;
+begin
+  Inc(FLoading);
+  Inc(FSyncing);
+  if DataSet <> nil then
+    DataSet.DisableControls;
+end;
+
+procedure TWUIDataGrid.EndDataScan;
+begin
+  try
+    if DataSet <> nil then
+      DataSet.EnableControls;
+  finally
+    Dec(FSyncing);
+    Dec(FLoading);
+  end;
+end;
+
+function TWUIDataGrid.FilterButton(ACol: Integer): IUIElement;
+var
+  Buttons: IVector_1__IUIElement;
+begin
+  Result := nil;
+  if not FColumnFilter or not IsLive or (ACol < 0) or (ACol > High(FShown)) then
+    Exit;
+  Buttons := HeaderPanel.Children as IVector_1__IUIElement;
+  if FFilterBase + ACol < Integer(Buttons.Size) then
+    Result := Buttons.GetAt(FFilterBase + ACol);
+end;
+
+function TWUIDataGrid.HasExtraFilter: Boolean;
+begin
+  Result := False;
+end;
+
+function TWUIDataGrid.AcceptRecord(DataSet: TDataSet): Boolean;
+begin
+  Result := True;
+end;
+
+function TWUIDataGrid.ColumnFiltered(const AFieldName: string): Boolean;
+begin
+  Result := FilterOf(AFieldName) <> nil;
+end;
+
+function TWUIDataGrid.HeaderExtrasUseFields: Boolean;
+begin
+  Result := False;
+end;
+
+procedure TWUIDataGrid.WriteHeaderExtras(SB: TStringBuilder);
+begin
+end;
+
+procedure TWUIDataGrid.HeaderExtrasAttached(const AHeader: IPanel; AFirstChild: Integer);
+begin
+end;
+
+procedure TWUIDataGrid.CellsFilled(ARow: Integer; const ACells: IPanel);
+begin
+end;
+
 function TWUIDataGrid.FilterOf(const AFieldName: string): TObject;
 begin
   if not FFilters.TryGetValue(AFieldName, Result) then
@@ -5639,6 +7214,9 @@ begin
       Exit;
     end;
   end;
+  // filtre d'une grille dérivée
+  if HasExtraFilter then
+    Accept := AcceptRecord(DataSet);
 end;
 
 // Filtres de colonne appliqués : OnFilterRecord de la grille posé (une fois) et
@@ -5655,7 +7233,7 @@ begin
   begin
     Inc(FLoading);
     try
-      if FFilters.Count > 0 then
+      if (FFilters.Count > 0) or HasExtraFilter then
       begin
         if not SameFilterEvent(DS.OnFilterRecord, GridFilterRecord) then
         begin
@@ -5728,7 +7306,7 @@ begin
   begin
     if FFilterBase + I >= Integer(Buttons.Size) then
       Break;
-    On := FilterOf(FShown[I].FieldName) <> nil;
+    On := ColumnFiltered(FShown[I].FieldName);
     Icons := (((Buttons.GetAt(FFilterBase + I) as IContentControl).Content) as IPanel).Children as IVector_1__IUIElement;
     if On then
     begin
@@ -6321,11 +7899,11 @@ begin
   if (FRows = nil) or (Length(FShown) = 0) then
     Exit;
   Rows := ARows;
-  if Rows = nil then
-    if FMultiSelect then
-      Rows := SelectedRows
-    else if RowIndex >= 0 then
-      Rows := [RowIndex];
+  if (Rows = nil) and FMultiSelect then
+    Rows := SelectedRows;
+  // aucune ligne sélectionnée : la ligne courante
+  if (Rows = nil) and (RowIndex >= 0) then
+    Rows := [RowIndex];
   SB := TStringBuilder.Create;
   try
     if AHeaders then
@@ -6355,6 +7933,21 @@ begin
   end;
 end;
 
+function TWUIDataGrid.PasteFromClipboard: Boolean;
+begin
+  Result := False;
+end;
+
+function TWUIDataGrid.CellColumn: Integer;
+begin
+  if (FEditor <> nil) and (FEditCol >= 0) then
+    Result := FEditCol
+  else if (FTapRow >= 0) and (FTapRow = RowIndex) and (FTapCol <= High(FShown)) then
+    Result := FTapCol
+  else
+    Result := -1;
+end;
+
 procedure TWUIDataGrid.CopyToClipboard;
 var
   S: string;
@@ -6370,6 +7963,15 @@ begin
     Exit;
   FMultiSelect := Value;
   ColumnsChanged;
+end;
+
+procedure TWUIDataGrid.SetCheckBoxes(const Value: Boolean);
+begin
+  if FCheckBoxes = Value then
+    Exit;
+  FCheckBoxes := Value;
+  if FMultiSelect then
+    ColumnsChanged;
 end;
 
 function TWUIDataGrid.IsRowSelected(AIndex: Integer): Boolean;
@@ -6499,8 +8101,41 @@ begin
   finally
     Dec(FSyncing);
   end;
+  SelectionChanged;
   if Assigned(FOnChange) then
     FOnChange(Self);
+end;
+
+procedure TWUIDataGrid.ClearSelection;
+begin
+  if not IsLive or not FMultiSelect then
+    Exit;
+  Inc(FSyncing);
+  try
+    (ListView as IListViewBase).SelectedItems.Clear;
+  finally
+    Dec(FSyncing);
+  end;
+  SelectionChanged;
+  if Assigned(FOnChange) then
+    FOnChange(Self);
+end;
+
+function TWUIDataGrid.RowBookmark(AIndex: Integer): TBookmark;
+begin
+  if (FBookmarks <> nil) and (AIndex >= 0) and (AIndex < FBookmarks.Count) then
+    Result := FBookmarks[AIndex]
+  else
+    Result := nil;
+end;
+
+procedure TWUIDataGrid.SelectionChanged;
+begin
+end;
+
+function TWUIDataGrid.MinAutoWidth(AField: TField): Integer;
+begin
+  Result := 0;
 end;
 
 // MultiSelect : ligne active (curseur du DataSet), SelectedIndex n'étant que la
@@ -6521,9 +8156,8 @@ var
 begin
   if not IsLive then
     Exit;
-  // ligne d'un groupe replié : le groupe est déplié
-  if GetGroupCollapsed(GroupOfRow(Value)) then
-    SetGroupCollapsed(GroupOfRow(Value), False);
+  // ligne d'un groupe replié : les groupes sont dépliés
+  RevealRow(Value);
   DS := DataSet;
   // saisie en cours : validée d'abord par le chemin normal (lignes à jour)
   if (DS <> nil) and DS.Active and (DS.State in dsEditModes) then
@@ -6576,8 +8210,8 @@ begin
     I := SortKeyIndex(F);
     if GetKeyState(VK_CONTROL) < 0 then
       RemoveSortKey(F)
-    else if SameText(F, FGroupField) then
-      GroupBy(FGroupField, not FGroupDesc)
+    else if GroupLevelOf(F) >= 0 then
+      AddGroupLevel(F, not FGroupLevels[GroupLevelOf(F)].Descending)
     else if GetKeyState(VK_SHIFT) < 0 then
     begin
       if I >= 0 then
@@ -6595,8 +8229,8 @@ procedure TWUIDataGrid.SortBy(const AFieldName: string; ADescending: Boolean);
 begin
   if AFieldName = '' then
     ApplySort(nil)
-  else if SameText(AFieldName, FGroupField) then
-    GroupBy(FGroupField, ADescending)
+  else if GroupLevelOf(AFieldName) >= 0 then
+    AddGroupLevel(AFieldName, ADescending)
   else
     ApplySort([SortKey(AFieldName, ADescending)]);
 end;
@@ -6619,11 +8253,12 @@ begin
     Exit;
   Keys := nil;
   for var K in AKeys do
-    if (DS.FindField(K.FieldName) <> nil) and not SameText(K.FieldName, FGroupField) then
+    if (DS.FindField(K.FieldName) <> nil) and (GroupLevelOf(K.FieldName) < 0) then
       Keys := Keys + [K];
   Eff := nil;
-  if (FGroupField <> '') and (DS.FindField(FGroupField) <> nil) then
-    Eff := [SortKey(FGroupField, FGroupDesc)];
+  for var K in FGroupLevels do
+    if DS.FindField(K.FieldName) <> nil then
+      Eff := Eff + [K];
   Eff := Eff + Keys;
   Ctx := TRttiContext.Create;
   Prop := Ctx.GetType(DS.ClassType).GetProperty('Sort');
@@ -6696,8 +8331,9 @@ begin
   for var I := 0 to Min(High(FShown), Integer(Buttons.Size) - 1) do
   begin
     S := '';
-    if (FGroupField <> '') and SameText(FShown[I].FieldName, FGroupField) then
-      if FGroupDesc then
+    var GL := GroupLevelOf(FShown[I].FieldName);
+    if GL >= 0 then
+      if FGroupLevels[GL].Descending then
         S := SortDown.Trim
       else
         S := SortUp.Trim;
@@ -6747,9 +8383,10 @@ begin
     Invalidate;
     Exit;
   end;
-  // colonnes automatiques : elles dépendent des champs, le XAML est régénéré
-  // (PeerCreated applique le tri en attente et le regroupement)
-  if FColumns.Count = 0 then
+  // colonnes automatiques (ou rangées de l'en-tête selon les champs) : elles dépendent
+  // des champs, le XAML est régénéré (PeerCreated applique le tri en attente et le
+  // regroupement)
+  if (FColumns.Count = 0) or HeaderExtrasUseFields then
     RecreatePeer
   // tri d'une disposition affectée avant l'ouverture, regroupement
   else if not ApplyPendingSort then
@@ -6822,10 +8459,22 @@ end;
 
 procedure TWUIDataGrid.DataLayoutChanged;
 begin
-  if IsLive and (FColumns.Count = 0) and (FLoading = 0) then
+  if not IsLive then
+    Invalidate
+  else if FLoading > 0 then
+    Exit
+  else if FColumns.Count = 0 then
     RecreatePeer
-  else if not IsLive then
-    Invalidate;
+  else
+  begin
+    // colonnes déclarées : titres inchangés, mais les lignes ont pu changer (DataSet
+    // fermé puis rouvert sous DisableControls : seul ce LayoutChanged est signalé, sans
+    // DataSetChanged) ; les signets d'avant n'ont plus de valeur
+    FSelMarks := nil;
+    ClearBookmarks;
+    FStale := True;
+    DataChanged;
+  end;
 end;
 
 procedure TWUIDataGrid.DataRecordChanged;
@@ -6862,19 +8511,23 @@ procedure TWUIDataGrid.DesignPaint(C: Vcl.Graphics.TCanvas; R: TRect);
 var
   Cols: TArray<TWUIDataGridColumn>;
   Widths: TArray<Integer>;
-  Fixed, Stars, X, Y, H, Free: Integer;
+  Fixed, Stars, X, Y, H, HH, BandH, Free: Integer;
   CR: TRect;
   Flags: Cardinal;
+  Bands: TArray<TWUIGridBand>;
 begin
   PaintBox(C, R, clFluentFill, clFluentStroke);
-  Cols := ShownColumns;
+  Cols := BuildShownColumns;
   H := Sc(RowHeight);
-  // en-têtes
+  // en-têtes (titres sur deux niveaux : bande au-dessus)
+  Bands := BandsOf(Cols, FFrozen);
+  BandH := H * Ord(Bands <> nil);
+  HH := H + BandH;
   C.Brush.Color := clFluentFillAlt;
-  C.FillRect(Rect(R.Left + 1, R.Top + 1, R.Right - 1, R.Top + H));
+  C.FillRect(Rect(R.Left + 1, R.Top + 1, R.Right - 1, R.Top + HH));
   C.Pen.Color := clFluentStroke;
-  C.MoveTo(R.Left, R.Top + H);
-  C.LineTo(R.Right, R.Top + H);
+  C.MoveTo(R.Left, R.Top + HH);
+  C.LineTo(R.Right, R.Top + HH);
   if Length(Cols) = 0 then
   begin
     PaintText(C, Rect(R.Left + Sc(12), R.Top, R.Right, R.Top + H), XT(SDesignEmpty),
@@ -6897,12 +8550,32 @@ begin
     else
       Widths[I] := Max(Sc(60), Free div Max(1, Stars));
 
+  for var Bd in Bands do
+  begin
+    X := R.Left + Sc(4);
+    for var I := 0 to Bd.Start - 1 do
+      Inc(X, Widths[I]);
+    var W := 0;
+    for var I := Bd.Start to Bd.Start + Bd.Count - 1 do
+      Inc(W, Widths[I]);
+    if X >= R.Right then
+      Continue;
+    CR := Rect(X + Sc(6), R.Top, Min(X + W - Sc(6), R.Right), R.Top + BandH);
+    PaintText(C, CR, Bd.Title, clFluentText, 12, True, DT_CENTER or DT_VCENTER or DT_SINGLELINE or DT_END_ELLIPSIS);
+    C.Pen.Color := clFluentStroke;
+    C.MoveTo(CR.Left, CR.Bottom - 1);
+    C.LineTo(CR.Right, CR.Bottom - 1);
+  end;
   X := R.Left + Sc(4);
   for var I := 0 to High(Cols) do
   begin
     if X >= R.Right then
       Break;
-    CR := Rect(X + Sc(8), R.Top, Min(X + Widths[I] - Sc(8), R.Right), R.Top + H);
+    var Top := R.Top;
+    for var Bd in Bands do
+      if (I >= Bd.Start) and (I < Bd.Start + Bd.Count) then
+        Top := R.Top + BandH;
+    CR := Rect(X + Sc(8), Top, Min(X + Widths[I] - Sc(8), R.Right), R.Top + HH);
     case Cols[I].Alignment of
       taRightJustify: Flags := DT_RIGHT;
       taCenter: Flags := DT_CENTER;
@@ -6911,7 +8584,7 @@ begin
     end;
     PaintText(C, CR, Cols[I].DisplayTitle, clFluentText, 12, True, Flags or DT_VCENTER or DT_SINGLELINE or DT_END_ELLIPSIS);
     // lignes d'exemple
-    Y := R.Top + H + Sc(6);
+    Y := R.Top + HH + Sc(6);
     while Y + Sc(10) < R.Bottom - Sc(4) do
     begin
       C.Brush.Color := clFluentChecked;
@@ -7244,6 +8917,11 @@ begin
     FEditMark := DS.Bookmark;
   FEditCol := Idx;
   FEditRow := ARow;
+  // les gestionnaires ne capturent pas l'éditeur (Ed) : il porte leurs délégués, et la
+  // capture formerait un cycle qui le garderait en vie jusqu'à la fin de la grille ; ils
+  // reconnaissent leur saisie à son numéro
+  Inc(FEditSession);
+  var Session := FEditSession;
   Ed.add_PreviewKeyDown(TWUIKeyHandler.Create(
     procedure(E: Input_IKeyRoutedEventArgs)
     begin
@@ -7257,7 +8935,7 @@ begin
       WUIRunLater(
         procedure
         begin
-          if (FEditor = Ed) and not FCommitting and not EditorOpen then
+          if (FEditor <> nil) and (FEditSession = Session) and not FCommitting and not EditorOpen then
             EndEdit(True);
         end, Alive);
     end, Alive));
@@ -7265,11 +8943,11 @@ begin
   WUIRunLater(
     procedure
     begin
-      if FEditor = Ed then
+      if (FEditor <> nil) and (FEditSession = Session) then
       begin
-        Ed.Focus(FocusState.Programmatic);
+        FEditor.Focus(FocusState.Programmatic);
         if FEditKind = gekText then
-          (Ed as ITextBox).SelectAll;
+          (FEditor as ITextBox).SelectAll;
       end;
     end, Alive);
   Result := True;
@@ -7686,6 +9364,33 @@ begin
   begin
     CopyToClipboard;
     E.Handled := True;
+    Exit;
+  end;
+  // Ctrl+V : collage confié aux sous-classes (PasteFromClipboard)
+  if (K = Ord('V')) and (FEditor = nil) and (GetKeyState(VK_CONTROL) < 0) and
+    (GetKeyState(VK_MENU) >= 0) then
+  begin
+    if PasteFromClipboard then
+      E.Handled := True;
+    Exit;
+  end;
+  // détail : Droite l'affiche, Gauche le masque (comme un nœud d'arborescence)
+  if FRowDetails and (FEditor = nil) and ((K = VK_RIGHT) or (K = VK_LEFT)) and
+    (GetKeyState(VK_CONTROL) >= 0) and (GetKeyState(VK_MENU) >= 0) and (GetKeyState(VK_SHIFT) >= 0) then
+  begin
+    // ligne au focus (source de la touche), qui n'est pas forcément la ligne active
+    // (cases à cocher : le focus se déplace sans sélectionner)
+    Row := -1;
+    var Src := (E as IRoutedEventArgs).OriginalSource;
+    if Supports(Src, IListViewItem) then
+      Row := RowOfView((ListView as IItemContainerMapping).IndexFromContainer(Src as IDependencyObject));
+    if Row < 0 then
+      Row := RowIndex;
+    if (Row >= 0) and (DetailExpanded[Row] <> (K = VK_RIGHT)) then
+    begin
+      DetailExpanded[Row] := K = VK_RIGHT;
+      E.Handled := True;
+    end;
     Exit;
   end;
   if FReadOnly or (FEditor <> nil) then

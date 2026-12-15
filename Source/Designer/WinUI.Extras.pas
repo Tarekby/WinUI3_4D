@@ -282,6 +282,7 @@ type
   public
     constructor Create(AOwner: TComponent); override;
     function IsWindowTitleBar: Boolean; override;
+    procedure TextScaleChanged; override;
     procedure WindowCaptionChanged; override;
     procedure CaptureDesign; override;
     procedure AttachPeer(const Scope: IFrameworkElement; const Self_: IInspectable = nil); override;
@@ -1426,6 +1427,11 @@ begin
 end;
 
 // Barre de la fenêtre seulement si elle est posée directement sur la fiche
+procedure TWUITitleBar.TextScaleChanged;
+begin
+  ArrangeSlotChildren;
+end;
+
 function TWUITitleBar.IsWindowTitleBar: Boolean;
 begin
   Result := Parent is TCustomForm;
@@ -1921,10 +1927,11 @@ begin
       FE.put_VerticalAlignment(Winapi.Microsoft.CommonTypes.VerticalAlignment.Center);
       // texte : hauteur naturelle, sinon il s'affiche en haut de la hauteur de conception
       // (l'IDE étire les contrôles alLeft / alRight sur toute la hauteur de la barre)
+      // champ ou bouton : grandit avec la taille du texte de Windows
       if C is TWUILabel then
         FE.Height := NaN
       else
-        FE.Height := C.DesignRect.Height;
+        C.ApplyLiveHeight(FE, C.DesignRect.Height);
       if C.Align = alClient then
       begin
         FE.put_HorizontalAlignment(Winapi.Microsoft.CommonTypes.HorizontalAlignment.Stretch);

@@ -22,7 +22,9 @@ uses
   WinUI.Ext.ComboTags,   // balises <wui:…> : aperçu et code généré de l'IDE
   WinUI.Ext.PickerTags,
   WinUI.Ext.DataGridTags,
-  WinUI.Ext.ComboExTags;
+  WinUI.Ext.ComboExTags,
+  WinUI.Ext.ExtraControls,
+  WinUI.Ext.ExtraTags;
 
 const
   sPalExtensions: TXamlText = (EN: 'Extensions'; FR: 'Extensions'; DE: 'Erweiterungen'; JA: '拡張機能');
@@ -70,7 +72,8 @@ end;
 procedure Register;
 begin
   RegisterComponents('WinUI 3 ' + XT(sPalExtensions), [TWUIClearComboBox, TWUIMultiComboBox,
-    TWUILookupComboBox, TWUIComboBoxEx, TWUIDateRangePicker, TWUIDataGrid]);
+    TWUILookupComboBox, TWUIComboBoxEx, TWUIDateRangePicker, TWUIDataGrid, TWUIProgressSteps, TWUICodeBox,
+    TWUIPasswordStrength, TWUIHoldButton]);
   RegisterPropertyEditor(TypeInfo(string), TWUIComboExItem, 'Glyph', TWUIExtGlyphProperty);
   RegisterSelectionEditor(TContainedBindComponent, TWUIExtBindSelectionEditor);
   RegisterSelectionEditor(TBaseBindScopeComponent, TWUIExtBindSelectionEditor);

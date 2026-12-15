@@ -18,6 +18,9 @@
   .\make-msix.ps1 -Exe ..\..\Samples\Designer\Gallery\Win64\Gallery.exe -Notifications -Register
 .EXAMPLE
   .\make-msix.ps1 -Exe C:\App\Win32\MonAppli.exe -Display "Mon appli" -Publisher "CN=Ma Société" -Pack -NewTestCert
+.EXAMPLE
+  .\make-msix.ps1 -Exe C:\App\Win64\MonAppli.exe -Protocols monappli -FileTypes .mondoc,.mondoc2 -Register
+  liens monappli:… et fichiers .mondoc ouverts par l'application (WUIGetActivation, WUIOnActivated)
 #>
 param(
   [string]$Exe,
@@ -37,6 +40,10 @@ param(
   [string[]]$Include = @(),
   # Activateur COM des notifications (TWUINotification)
   [switch]$Notifications,
+  # Protocoles ouverts par l'application (monappli : liens monappli:…)
+  [string[]]$Protocols = @(),
+  # Extensions de fichiers ouvertes par l'application (.mondoc)
+  [string[]]$FileTypes = @(),
   # Paquet framework du runtime Windows App SDK et sa version minimale
   [string]$RuntimeName = 'Microsoft.WindowsAppRuntime.2',
   [string]$RuntimeMinVersion = '2.0.0.0',
@@ -155,6 +162,26 @@ if ($Notifications) {
 } else {
   $m = [regex]::Replace($m, '[ \t]*<!--NOTIFICATIONS-->.*?<!--/NOTIFICATIONS-->\r?\n', '', 'Singleline')
 }
+# protocoles et types de fichiers (activations lues par WUIGetActivation)
+$act = @()
+foreach ($p in $Protocols) {
+  $s = $p.TrimEnd(':').ToLower()
+  if ($s -notmatch '^[a-z][a-z0-9.+\-]*$') { Fail "protocole invalide : $p" }
+  $act += "<uap:Extension Category=`"windows.protocol`"><uap:Protocol Name=`"$s`"><uap:DisplayName>$(Xml $Display)</uap:DisplayName></uap:Protocol></uap:Extension>"
+}
+if ($FileTypes.Count -gt 0) {
+  $ft = ($FileTypes | ForEach-Object {
+    $e = $_.ToLower(); if (-not $e.StartsWith('.')) { $e = ".$e" }
+    if ($e -notmatch '^\.[a-z0-9_\-]+$') { Fail "extension invalide : $_" }
+    "<uap:FileType>$e</uap:FileType>" }) -join ''
+  $assoc = ($Name.ToLower() -replace '[^a-z0-9]', '')
+  $act += "<uap:Extension Category=`"windows.fileTypeAssociation`"><uap:FileTypeAssociation Name=`"$assoc`"><uap:DisplayName>$(Xml $Display)</uap:DisplayName><uap:SupportedFileTypes>$ft</uap:SupportedFileTypes></uap:FileTypeAssociation></uap:Extension>"
+}
+if (-not $Notifications -and $act.Count -eq 0) {
+  $m = [regex]::Replace($m, '[ \t]*<!--EXTENSIONS-->.*?<!--/EXTENSIONS-->\r?\n', '', 'Singleline')
+} else {
+  $m = $m -replace '[ \t]*<!--/?EXTENSIONS-->\r?\n', ''
+}
 $m = [regex]::Replace($m, '^<!--.*?-->\r?\n', '', 'Singleline, Multiline')  # en-tête du modèle
 $tokens = @{
   Name = $Name; Publisher = $Publisher; Version = $Version; Arch = $Arch; Display = $Display
@@ -162,6 +189,9 @@ $tokens = @{
   RuntimeName = $RuntimeName; RuntimeMinVersion = $RuntimeMinVersion; Clsid = $Clsid
 }
 foreach ($k in $tokens.Keys) { $m = $m.Replace("`$($k)", (Xml $tokens[$k])) }
+# XML déjà formé : inséré tel quel, une extension par ligne ; aucune : ligne retirée
+$ind = ''; if ($m -match '([ \t]*)\$\(Activations\)') { $ind = $Matches[1] }
+$m = [regex]::Replace($m, '[ \t]*\$\(Activations\)\r?\n', (($act | ForEach-Object { "$ind$_`n" }) -join '').Replace('$', '$$'))
 if ($m -match '\$\((\w+)\)') { Fail "jeton non remplacé dans le modèle : $($Matches[0])" }
 [System.IO.File]::WriteAllText((Join-Path $Full 'AppxManifest.xml'), $m, (New-Object System.Text.UTF8Encoding $false))
 "Dossier du package : $Full ($Arch)"
