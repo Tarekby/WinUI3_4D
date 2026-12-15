@@ -149,6 +149,7 @@ object frmGallery: TfrmGallery
         Page = pgExtensions
       end>
     PaneToggleVisible = False
+    SettingsCaption = 'Settings'
     SettingsPage = pgSettings
     OnChange = navChange
     ExplicitWidth = 1234
@@ -1894,7 +1895,8 @@ object frmGallery: TfrmGallery
         Caption = 
           'TWUIDataGrid (extension) shows a TFDMemTable like a TDBGrid. Click a' +
           ' header to sort (Shift: several columns); header menu: group, freeze' +
-          ', hide; drag a header to move it, its right edge to resize it.'
+          ', hide; drag a header to move it, its right edge to resize it. Two-' +
+          'level headers (Bands), groups on several levels, row details.'
         WordWrap = True
       end
       object chkGridEdit: TWUICheckBox
@@ -1910,8 +1912,16 @@ object frmGallery: TfrmGallery
         Top = 124
         Width = 300
         Height = 32
-        Caption = 'Group by country'
+        Caption = 'Group by country, then customer'
         OnClick = chkGridGroupClick
+      end
+      object chkGridDetails: TWUICheckBox
+        Left = 688
+        Top = 124
+        Width = 240
+        Height = 32
+        Caption = 'Row details'
+        OnClick = chkGridDetailsClick
       end
       object gridOrders: TWUIDataGrid
         Left = 32
@@ -1961,6 +1971,7 @@ object frmGallery: TfrmGallery
         ColumnMove = True
         AllowInsert = True
         AllowDelete = True
+        Bands = 'Order=Order;Customer;Country;Date|Figures=Qty;Amount;Paid'
       end
     end
     object pgData: TWUIPanel

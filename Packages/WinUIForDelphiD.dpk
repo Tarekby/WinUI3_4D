@@ -29,7 +29,7 @@ package WinUIForDelphiD;
 {$WRITEABLECONST OFF}
 {$MINENUMSIZE 1}
 {$IMAGEBASE $400000}
-{$DESCRIPTION 'WinUI for Delphi 1.0 - designer, wizards and XAML preview'}
+{$DESCRIPTION 'WinUI for Delphi 1.1 - designer, wizards and XAML preview'}
 {$DESIGNONLY}
 {$IMPLICITBUILD OFF}
 

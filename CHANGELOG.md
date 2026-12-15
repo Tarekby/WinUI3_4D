@@ -3,7 +3,7 @@
 All notable changes to WinUI for Delphi. Version numbers follow [semantic versioning](https://semver.org):
 from 1.0 on, a breaking change only comes with a new major version.
 
-## Unreleased
+## 1.1.0
 
 ### Components
 
@@ -18,6 +18,17 @@ from 1.0 on, a breaking change only comes with a new major version.
 - A `*` column no longer shrinks below 100 px: under the sum of the minimum widths, the grid scrolls horizontally instead of cutting the columns.
 - New XAML attributes of `<wui:DataGrid>`: `CheckBoxes`, `RowDetails`, `DetailFields`, `DetailSingle`, `Bands`, and an 8th column part for the band.
 - **Extension points** for components built on the grid (`protected virtual`): extra record filter (`HasExtraFilter`, `AcceptRecord`), column menu (`ShowFilterMenu`), extra header rows (`WriteHeaderExtras`, `HeaderExtrasAttached`), cells filled (`CellsFilled`), cell styles and data bars (`HasCellStyles`, `HasCellBars`, `GetCellStyle`), row details (`GetDetailXaml`), paste, selection and layout changes. LiveBindings for a component that contains a grid: `WUIGridColumnManager` and `WUIGridBindEditor` (`WinUI.Ext.DataGridBind`).
+
+### Composition and design
+
+- **Composition layer** (`WinUI.Composition`): the Visual of any element, animated by the compositor on its own thread. Expression animations (`WUIExpression`, property sets), key frames (`WUIKeyFrames`, `WUISpin`, `WUIPulse`), springs (`WUIAddSpringHover`), a pointer light (`WUIAddPointerLight`), depth and parallax (`WUIAddPointerFollow`, `WUIAddScrollParallax`), Direct2D effects described in Delphi (`WUIAddBackdropBlur`), drop shadows (`WUIAddShadowLift`) and inertia (`WUIAddInertiaPan`, `InteractionTracker`). Reduced animations follow the Windows setting. Sample: `Samples\Designer\CompositionDemo`.
+- **Design roles** (`WinUI.Design`): named surfaces (`TWUIPanel.Surface`: Page, Section, Card, Inset, Hero, Tile, Badge; `WUISurface*` styles in XAML), text roles (`WUIText*`) and a motion level (`WUIMotion`: Calm, Lively, None) that a style defines. A style that defines no role changes nothing.
+
+### Samples
+
+- **Gallery**: fourteen skins, switched while the application runs (Settings, or `/skin=Name`); the data grid page shows two-level headers, grouping on two levels and row details; the settings item is labeled *Settings* whatever the Windows language.
+- **StyleDemo**: more than twenty styles.
+- **SignupDemo** (`Samples\Extensible`) and **CompositionDemo** (`Samples\Designer`): new.
 
 ### XAML and extensions
 

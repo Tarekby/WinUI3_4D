@@ -1,7 +1,7 @@
 object frmComposition: TfrmComposition
   Left = 0
   Top = 0
-  Caption = 'Couche de composition'
+  Caption = 'Composition layer'
   ClientHeight = 696
   ClientWidth = 1188
   Color = 15987699
@@ -32,7 +32,7 @@ object frmComposition: TfrmComposition
         Top = 16
         Width = 324
         Height = 28
-        Caption = 'Ressort'
+        Caption = 'Spring'
         TextStyle = tsSubtitle
       end
       object lblHSpring: TWUILabel
@@ -40,7 +40,7 @@ object frmComposition: TfrmComposition
         Top = 48
         Width = 324
         Height = 40
-        Caption = 'Survolez et appuyez : l'#39#233'chelle rejoint sa cible avec un rebond.'
+        Caption = 'Hover and press: the scale reaches its target with a bounce.'
         TextColor = tcSecondary
         WordWrap = True
       end
@@ -56,7 +56,7 @@ object frmComposition: TfrmComposition
           Top = 10
           Width = 76
           Height = 28
-          Caption = 'Un'
+          Caption = 'One'
           Foreground = clWhite
           TextStyle = tsSubtitle
         end
@@ -73,7 +73,7 @@ object frmComposition: TfrmComposition
           Top = 10
           Width = 76
           Height = 28
-          Caption = 'Deux'
+          Caption = 'Two'
           Foreground = clWhite
           TextStyle = tsSubtitle
         end
@@ -90,7 +90,7 @@ object frmComposition: TfrmComposition
           Top = 10
           Width = 76
           Height = 28
-          Caption = 'Trois'
+          Caption = 'Three'
           Foreground = clWhite
           TextStyle = tsSubtitle
         end
@@ -101,8 +101,8 @@ object frmComposition: TfrmComposition
         Width = 324
         Height = 80
         Caption = 
-          'WUIAddSpringHover(El(pnlTileA)) : un ressort anime l'#39#233'chelle, su' +
-          'r le fil de composition.'
+          'WUIAddSpringHover(El(pnlTileA)): a spring animates the scale, on' +
+          ' the composition thread.'
         TextColor = tcSecondary
         WordWrap = True
         TextStyle = tsCaption
@@ -118,7 +118,7 @@ object frmComposition: TfrmComposition
         Top = 16
         Width = 324
         Height = 28
-        Caption = 'Lumi'#232're'
+        Caption = 'Light'
         TextStyle = tsSubtitle
       end
       object lblHLight: TWUILabel
@@ -126,7 +126,8 @@ object frmComposition: TfrmComposition
         Top = 48
         Width = 324
         Height = 40
-        Caption = 'Projecteur : un d'#233'grad'#233' radial de composition suit le pointeur.'
+        Caption = 
+          'Spotlight: a composition radial gradient follows the pointer.'
         TextColor = tcSecondary
         WordWrap = True
       end
@@ -149,7 +150,7 @@ object frmComposition: TfrmComposition
           Top = 40
           Width = 270
           Height = 40
-          Caption = 'Lumi'#232're'
+          Caption = 'Light'
           Foreground = clWhite
           TextStyle = tsTitle
         end
@@ -159,8 +160,8 @@ object frmComposition: TfrmComposition
           Width = 270
           Height = 60
           Caption = 
-            'Survolez la carte : le centre du d'#233'grad'#233' rejoint le pointeur par' +
-            ' un ressort.'
+            'Hover the card: the center of the gradient reaches the pointer w' +
+            'ith a spring.'
           Foreground = clWhite
           WordWrap = True
         end
@@ -185,8 +186,7 @@ object frmComposition: TfrmComposition
         Width = 324
         Height = 40
         Caption = 
-          'Un seul nombre pilote trois propri'#233't'#233's, recalcul'#233'es '#224' chaque ima' +
-          'ge.'
+          'A single number drives three properties, recomputed every frame.'
         TextColor = tcSecondary
         WordWrap = True
       end
@@ -195,7 +195,7 @@ object frmComposition: TfrmComposition
         Top = 96
         Width = 324
         Height = 60
-        Header = 'Angle (jeu de propri'#233't'#233's)'
+        Header = 'Angle (property set)'
         Max = 360
         OnChange = sldAngleChange
       end
@@ -228,7 +228,7 @@ object frmComposition: TfrmComposition
           Top = 10
           Width = 64
           Height = 28
-          Caption = 'Opacit'#233
+          Caption = 'Opacity'
           Foreground = clWhite
           TextStyle = tsCaption
         end
@@ -245,7 +245,7 @@ object frmComposition: TfrmComposition
           Top = 10
           Width = 64
           Height = 28
-          Caption = #201'chelle'
+          Caption = 'Scale'
           Foreground = clWhite
           TextStyle = tsCaption
         end
@@ -255,7 +255,8 @@ object frmComposition: TfrmComposition
         Top = 276
         Width = 324
         Height = 32
-        Caption = 'RotationAngleInDegrees = a.Angle ; Opacity = 1 - a.Angle / 400'
+        Caption = 
+          'RotationAngleInDegrees = a.Angle; Opacity = 1 - a.Angle / 400'
         TextColor = tcSecondary
         WordWrap = True
         TextStyle = tsCaption
@@ -271,7 +272,7 @@ object frmComposition: TfrmComposition
         Top = 16
         Width = 324
         Height = 28
-        Caption = 'Images cl'#233's'
+        Caption = 'Key frames'
         TextStyle = tsSubtitle
       end
       object lblHKeys: TWUILabel
@@ -279,7 +280,7 @@ object frmComposition: TfrmComposition
         Top = 48
         Width = 324
         Height = 40
-        Caption = 'Animations en boucle jou'#233'es par le compositeur.'
+        Caption = 'Looping animations played by the compositor.'
         TextColor = tcSecondary
         WordWrap = True
       end
@@ -321,7 +322,7 @@ object frmComposition: TfrmComposition
         Top = 216
         Width = 100
         Height = 20
-        Caption = 'Pulsation'
+        Caption = 'Pulse'
         TextColor = tcSecondary
         TextStyle = tsCaption
       end
@@ -330,7 +331,7 @@ object frmComposition: TfrmComposition
         Top = 216
         Width = 100
         Height = 20
-        Caption = 'Clignotement'
+        Caption = 'Blink'
         TextColor = tcSecondary
         TextStyle = tsCaption
       end
@@ -340,8 +341,8 @@ object frmComposition: TfrmComposition
         Width = 324
         Height = 60
         Caption = 
-          'WUISpin, WUIPulse, WUIKeyFrames : images cl'#233's sans fin, aller-re' +
-          'tour, courbe Fluent.'
+          'WUISpin, WUIPulse, WUIKeyFrames: endless key frames, back and fo' +
+          'rth, Fluent easing.'
         TextColor = tcSecondary
         WordWrap = True
         TextStyle = tsCaption
@@ -357,7 +358,7 @@ object frmComposition: TfrmComposition
         Top = 16
         Width = 324
         Height = 28
-        Caption = 'Profondeur'
+        Caption = 'Depth'
         TextStyle = tsSubtitle
       end
       object lblHFollow: TWUILabel
@@ -365,7 +366,9 @@ object frmComposition: TfrmComposition
         Top = 48
         Width = 324
         Height = 40
-        Caption = 'Le premier plan suit le pointeur, le fond part '#224' l'#39'oppos'#233'.'
+        Caption = 
+          'The foreground follows the pointer, the background moves the oth' +
+          'er way.'
         TextColor = tcSecondary
         WordWrap = True
       end
@@ -396,7 +399,7 @@ object frmComposition: TfrmComposition
             Top = 10
             Width = 136
             Height = 28
-            Caption = 'Au premier plan'
+            Caption = 'Foreground'
             Foreground = clWhite
             TextStyle = tsBodyStrong
           end
@@ -405,7 +408,7 @@ object frmComposition: TfrmComposition
             Top = 42
             Width = 136
             Height = 40
-            Caption = 'Suit le pointeur'
+            Caption = 'Follows the pointer'
             Foreground = clWhite
             TextStyle = tsCaption
           end
@@ -422,7 +425,7 @@ object frmComposition: TfrmComposition
         Top = 16
         Width = 324
         Height = 28
-        Caption = 'Parallaxe'
+        Caption = 'Parallax'
         TextStyle = tsSubtitle
       end
       object lblHParallax: TWUILabel
@@ -430,7 +433,7 @@ object frmComposition: TfrmComposition
         Top = 48
         Width = 324
         Height = 40
-        Caption = 'Faites d'#233'filer : le fond va deux fois moins vite que les cartes.'
+        Caption = 'Scroll: the background moves half as fast as the cards.'
         TextColor = tcSecondary
         WordWrap = True
       end
@@ -581,7 +584,7 @@ object frmComposition: TfrmComposition
             Top = 6
             Width = 300
             Height = 28
-            Caption = 'Fond (parallaxe)'
+            Caption = 'Background (parallax)'
             Foreground = clWhite
             TextStyle = tsBodyStrong
           end
@@ -590,7 +593,7 @@ object frmComposition: TfrmComposition
             Top = 50
             Width = 84
             Height = 28
-            Caption = 'Fond 1'
+            Caption = 'Layer 1'
             Foreground = clWhite
             TextStyle = tsBodyStrong
           end
@@ -599,7 +602,7 @@ object frmComposition: TfrmComposition
             Top = 130
             Width = 84
             Height = 28
-            Caption = 'Fond 2'
+            Caption = 'Layer 2'
             Foreground = clWhite
             TextStyle = tsBodyStrong
           end
@@ -608,7 +611,7 @@ object frmComposition: TfrmComposition
             Top = 210
             Width = 84
             Height = 28
-            Caption = 'Fond 3'
+            Caption = 'Layer 3'
             Foreground = clWhite
             TextStyle = tsBodyStrong
           end
@@ -617,7 +620,7 @@ object frmComposition: TfrmComposition
             Top = 290
             Width = 84
             Height = 28
-            Caption = 'Fond 4'
+            Caption = 'Layer 4'
             Foreground = clWhite
             TextStyle = tsBodyStrong
           end
@@ -626,7 +629,7 @@ object frmComposition: TfrmComposition
             Top = 370
             Width = 84
             Height = 28
-            Caption = 'Fond 5'
+            Caption = 'Layer 5'
             Foreground = clWhite
             TextStyle = tsBodyStrong
           end
@@ -635,7 +638,7 @@ object frmComposition: TfrmComposition
             Top = 450
             Width = 84
             Height = 28
-            Caption = 'Fond 6'
+            Caption = 'Layer 6'
             Foreground = clWhite
             TextStyle = tsBodyStrong
           end
@@ -644,7 +647,7 @@ object frmComposition: TfrmComposition
             Top = 530
             Width = 84
             Height = 28
-            Caption = 'Fond 7'
+            Caption = 'Layer 7'
             Foreground = clWhite
             TextStyle = tsBodyStrong
           end
@@ -659,7 +662,7 @@ object frmComposition: TfrmComposition
             Top = 14
             Width = 148
             Height = 28
-            Caption = 'Carte 1'
+            Caption = 'Card 1'
             TextStyle = tsBodyStrong
           end
         end
@@ -673,7 +676,7 @@ object frmComposition: TfrmComposition
             Top = 14
             Width = 148
             Height = 28
-            Caption = 'Carte 2'
+            Caption = 'Card 2'
             TextStyle = tsBodyStrong
           end
         end
@@ -687,7 +690,7 @@ object frmComposition: TfrmComposition
             Top = 14
             Width = 148
             Height = 28
-            Caption = 'Carte 3'
+            Caption = 'Card 3'
             TextStyle = tsBodyStrong
           end
         end
@@ -701,7 +704,7 @@ object frmComposition: TfrmComposition
             Top = 14
             Width = 148
             Height = 28
-            Caption = 'Carte 4'
+            Caption = 'Card 4'
             TextStyle = tsBodyStrong
           end
         end
@@ -715,7 +718,7 @@ object frmComposition: TfrmComposition
             Top = 14
             Width = 148
             Height = 28
-            Caption = 'Carte 5'
+            Caption = 'Card 5'
             TextStyle = tsBodyStrong
           end
         end
@@ -731,7 +734,7 @@ object frmComposition: TfrmComposition
         Top = 16
         Width = 324
         Height = 28
-        Caption = 'Effets'
+        Caption = 'Effects'
         TextStyle = tsSubtitle
       end
       object sldBlur: TWUISlider
@@ -739,7 +742,7 @@ object frmComposition: TfrmComposition
         Top = 48
         Width = 156
         Height = 60
-        Header = 'Flou'
+        Header = 'Blur'
         Max = 40
         Position = 12
         OnChange = sldEffectChange
@@ -814,7 +817,7 @@ object frmComposition: TfrmComposition
           Top = 70
           Width = 292
           Height = 36
-          Caption = 'Flou et saturation'
+          Caption = 'Blur and saturation'
           Foreground = clWhite
           TextStyle = tsSubtitle
         end
@@ -837,7 +840,7 @@ object frmComposition: TfrmComposition
         Top = 16
         Width = 324
         Height = 28
-        Caption = 'Ombre port'#233'e'
+        Caption = 'Drop shadow'
         TextStyle = tsSubtitle
       end
       object lblHShadow: TWUILabel
@@ -846,8 +849,8 @@ object frmComposition: TfrmComposition
         Width = 324
         Height = 40
         Caption = 
-          'Survolez : la carte se soul'#232've, son ombre (DropShadow) grandit e' +
-          't s'#39'adoucit.'
+          'Hover: the card lifts, its shadow (DropShadow) grows and softens' +
+          '.'
         TextColor = tcSecondary
         WordWrap = True
       end
@@ -877,7 +880,7 @@ object frmComposition: TfrmComposition
             Top = 12
             Width = 132
             Height = 28
-            Caption = 'Carte'
+            Caption = 'Card'
             TextStyle = tsBodyStrong
           end
           object lblShadowCard2: TWUILabel
@@ -885,7 +888,7 @@ object frmComposition: TfrmComposition
             Top = 44
             Width = 132
             Height = 40
-            Caption = 'Survolez, appuyez'
+            Caption = 'Hover, press'
             TextColor = tcSecondary
             TextStyle = tsCaption
           end
@@ -902,7 +905,7 @@ object frmComposition: TfrmComposition
         Top = 16
         Width = 324
         Height = 28
-        Caption = 'Inertie'
+        Caption = 'Inertia'
         TextStyle = tsSubtitle
       end
       object lblHPan: TWUILabel
@@ -911,8 +914,8 @@ object frmComposition: TfrmComposition
         Width = 324
         Height = 40
         Caption = 
-          'Faites glisser (souris, doigt) et l'#226'chez : InteractionTracker' +
-          ', avec '#233'lan et but'#233'es.'
+          'Drag (mouse, finger) and release: InteractionTracker, with momen' +
+          'tum and bounds.'
         TextColor = tcSecondary
         WordWrap = True
       end
@@ -935,7 +938,7 @@ object frmComposition: TfrmComposition
             Top = 10
             Width = 96
             Height = 28
-            Caption = 'Un'
+            Caption = 'One'
             Foreground = clWhite
             TextStyle = tsBodyStrong
           end
@@ -952,7 +955,7 @@ object frmComposition: TfrmComposition
             Top = 10
             Width = 96
             Height = 28
-            Caption = 'Deux'
+            Caption = 'Two'
             Foreground = clWhite
             TextStyle = tsBodyStrong
           end
@@ -969,7 +972,7 @@ object frmComposition: TfrmComposition
             Top = 10
             Width = 96
             Height = 28
-            Caption = 'Trois'
+            Caption = 'Three'
             Foreground = clWhite
             TextStyle = tsBodyStrong
           end
@@ -986,7 +989,7 @@ object frmComposition: TfrmComposition
             Top = 10
             Width = 96
             Height = 28
-            Caption = 'Quatre'
+            Caption = 'Four'
             Foreground = clWhite
             TextStyle = tsBodyStrong
           end
@@ -1003,7 +1006,7 @@ object frmComposition: TfrmComposition
             Top = 10
             Width = 96
             Height = 28
-            Caption = 'Cinq'
+            Caption = 'Five'
             Foreground = clWhite
             TextStyle = tsBodyStrong
           end

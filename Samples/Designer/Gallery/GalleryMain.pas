@@ -91,6 +91,7 @@ type
     lblGridDesc: TWUILabel;
     chkGridEdit: TWUICheckBox;
     chkGridGroup: TWUICheckBox;
+    chkGridDetails: TWUICheckBox;
     gridOrders: TWUIDataGrid;
     dsOrders: TDataSource;
     pgData: TWUIPanel;
@@ -407,6 +408,7 @@ type
     procedure cbSkinChange(Sender: TObject);
     procedure chkGridEditClick(Sender: TObject);
     procedure chkGridGroupClick(Sender: TObject);
+    procedure chkGridDetailsClick(Sender: TObject);
     procedure drpExtStayChange(Sender: TObject);
   private
     FWebLoaded: Boolean;
@@ -1231,6 +1233,8 @@ const
   Customers: array[0..7] of string = ('Contoso', 'Fabrikam', 'Northwind', 'Adventure Works',
     'Tailspin Toys', 'Wide World Importers', 'Litware', 'Proseware');
   Countries: array[0..5] of string = ('France', 'Germany', 'Japan', 'Canada', 'Brazil', 'Morocco');
+  Carriers: array[0..2] of string = ('Express', 'Standard', 'Freight');
+  Notes: array[0..3] of string = ('Leave at reception', 'Gift wrap', 'Call before delivery', '');
 begin
   var Orders := TFDMemTable.Create(Self);
   Orders.FieldDefs.Add('Order', ftString, 10);
@@ -1240,11 +1244,16 @@ begin
   Orders.FieldDefs.Add('Qty', ftInteger);
   Orders.FieldDefs.Add('Amount', ftCurrency);
   Orders.FieldDefs.Add('Paid', ftBoolean);
+  // not in the columns: shown in the row details (RowDetails, DetailFields empty)
+  Orders.FieldDefs.Add('Carrier', ftString, 20);
+  Orders.FieldDefs.Add('Tracking', ftString, 20);
+  Orders.FieldDefs.Add('Note', ftString, 60);
   Orders.CreateDataSet;
   for var I := 1 to 60 do
     Orders.AppendRecord([Format('SO-%.4d', [1000 + I]), Customers[(I * 5) mod 8], Countries[(I * 7) mod 6],
       EncodeDate(2026, 1 + I mod 12, 1 + (I * 11) mod 28), 1 + (I * 13) mod 40,
-      (10 + (I * 37) mod 90) * 12.5, I mod 3 <> 0]);
+      (10 + (I * 37) mod 90) * 12.5, I mod 3 <> 0, Carriers[I mod 3],
+      Format('%s-%.6d', [Copy(Carriers[I mod 3], 1, 2).ToUpper, 482000 + I * 137]), Notes[I mod 4]]);
   Orders.First;
   dsOrders.DataSet := Orders;
 end;
@@ -1254,10 +1263,15 @@ begin
   gridOrders.ReadOnly := not chkGridEdit.Checked;
 end;
 
+procedure TfrmGallery.chkGridDetailsClick(Sender: TObject);
+begin
+  gridOrders.RowDetails := chkGridDetails.Checked;
+end;
+
 procedure TfrmGallery.chkGridGroupClick(Sender: TObject);
 begin
   if chkGridGroup.Checked then
-    gridOrders.GroupField := 'Country'
+    gridOrders.GroupField := 'Country;Customer'   // two levels, each folds on its own
   else
     gridOrders.GroupField := '';
 end;

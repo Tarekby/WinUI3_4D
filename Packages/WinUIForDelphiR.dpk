@@ -28,7 +28,7 @@ package WinUIForDelphiR;
 {$WRITEABLECONST OFF}
 {$MINENUMSIZE 1}
 {$IMAGEBASE $400000}
-{$DESCRIPTION 'WinUI for Delphi 1.0 - native WinUI 3 for Delphi (runtime)'}
+{$DESCRIPTION 'WinUI for Delphi 1.1 - native WinUI 3 for Delphi (runtime)'}
 {$RUNONLY}
 {$IMPLICITBUILD OFF}
 
