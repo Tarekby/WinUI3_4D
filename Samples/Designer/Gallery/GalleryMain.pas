@@ -16,10 +16,11 @@ uses
   WinUI.MenuEntries, WinUI.MenuBar, WinUI.Inputs, WinUI.Extras,
   WinUI.Ext.ComboControls,   // extensions (Source\Extensible)
   WinUI.Ext.PickerControls,
+  WinUI.Ext.DataGrid,
   WinUI.Ext.ComboBind,       // their LiveBindings (added by the IDE with a binding)
   WinUI.Advanced, WinUI.WebView, WinUI.Display, WinUI.Media, WinUI.Layout,
   WinUI.Paging, WinUI.ItemsView, WinUI.Pickers, WinUI.Bind,
-  WinUI.App, WinUI.Dialogs;
+  WinUI.App, WinUI.Dialogs, WinUI.Windowing, GallerySkins;
 
 type
   TfrmGallery = class(TWinUIForm)
@@ -85,6 +86,14 @@ type
     lvContacts: TWUIListView;
     lblCollHelp: TWUILabel;
     lblCollSel: TWUILabel;
+    pgGrid: TWUIPanel;
+    lblGrid: TWUILabel;
+    lblGridDesc: TWUILabel;
+    chkGridEdit: TWUICheckBox;
+    chkGridGroup: TWUICheckBox;
+    chkGridDetails: TWUICheckBox;
+    gridOrders: TWUIDataGrid;
+    dsOrders: TDataSource;
     pgData: TWUIPanel;
     lblData: TWUILabel;
     lblDataDesc: TWUILabel;
@@ -181,6 +190,21 @@ type
     btnDialog: TWUIButton;
     btnContentDialog: TWUIButton;
     lblDlgResult: TWUILabel;
+    pgActivation: TWUIPanel;
+    lblActivation: TWUILabel;
+    lblActivationDesc: TWUILabel;
+    lblActLaunchHdr: TWUILabel;
+    lblActLaunch: TWUILabel;
+    lblActRegHdr: TWUILabel;
+    lblActRegInfo: TWUILabel;
+    btnActRegister: TWUIButton;
+    btnActUnregister: TWUIButton;
+    lblActRegState: TWUILabel;
+    lblActTryHdr: TWUILabel;
+    btnActLink: TWUIButton;
+    btnActFile: TWUIButton;
+    lblActForwardHdr: TWUILabel;
+    lstActivations: TWUIListBox;
     pgExtensions: TWUIPanel;
     lblExtensions: TWUILabel;
     lblExtensionsDesc: TWUILabel;
@@ -195,6 +219,8 @@ type
     rbTheme: TWUIRadioButtons;
     rbBackdrop: TWUIRadioButtons;
     tsCompact: TWUIToggleSwitch;
+    cbSkin: TWUIComboBox;
+    lblSkinInfo: TWUILabel;
     cmExport: TWUIContextMenu;
     cmSave: TWUIContextMenu;
     cmBullets: TWUIContextMenu;
@@ -367,6 +393,10 @@ type
     procedure btnInputQueryClick(Sender: TObject);
     procedure btnDialogClick(Sender: TObject);
     procedure btnContentDialogClick(Sender: TObject);
+    procedure btnActRegisterClick(Sender: TObject);
+    procedure btnActUnregisterClick(Sender: TObject);
+    procedure btnActLinkClick(Sender: TObject);
+    procedure btnActFileClick(Sender: TObject);
     procedure cbExtCountryChange(Sender: TObject);
     procedure cbExtCountryClear(Sender: TObject);
     procedure mcbExtChange(Sender: TObject);
@@ -375,13 +405,25 @@ type
     procedure rbThemeChange(Sender: TObject);
     procedure rbBackdropChange(Sender: TObject);
     procedure tsCompactClick(Sender: TObject);
+    procedure cbSkinChange(Sender: TObject);
+    procedure chkGridEditClick(Sender: TObject);
+    procedure chkGridGroupClick(Sender: TObject);
+    procedure chkGridDetailsClick(Sender: TObject);
     procedure drpExtStayChange(Sender: TObject);
   private
     FWebLoaded: Boolean;
     FZoom: Integer;
     FMonthTops: array[0..11] of Double;
+    FLines: TSkinLines;        // sizes of the one-line controls set by the skin
+    FFillingSkins: Boolean;
     procedure FillZoomContacts;
+    procedure FillSkins;
+    procedure ApplySkin(const AName: string);
+    procedure LoadOrders;
     procedure PlaceMonthLabels;
+    procedure ShowActivationPage;
+    procedure ActivationForwarded(const A: TWUIActivation);
+    procedure UpdateActRegistration;
   end;
 
 var
@@ -393,8 +435,13 @@ implementation
 {$R 'GalleryMedia.res' 'GalleryMedia.rc'}
 
 uses
-  System.Math, System.StrUtils, Vcl.Imaging.pngimage, Winapi.Microsoft.CommonTypes,
-  Winapi.Microsoft.UI.Xaml, Winapi.Microsoft.UI.Xaml.ControlsRT, AddressDialog;
+  System.Math, System.StrUtils, System.IOUtils, System.Win.Registry, Winapi.Windows, Winapi.ShellAPI,
+  WinUI.Interop,   // WUIIsPackaged
+  Vcl.Imaging.pngimage, Winapi.Microsoft.CommonTypes,
+  Winapi.Microsoft.UI.Xaml, Winapi.Microsoft.UI.Xaml.ControlsRT, WinUI.StyleManager, AddressDialog;
+
+/// Text of an activation (page Activation)
+function ActivationText(const A: TWUIActivation): string; forward;
 
 const
   MonthNames: array[0..11] of string = ('January', 'February', 'March', 'April', 'May', 'June',
@@ -430,7 +477,29 @@ end;
 procedure TfrmGallery.FormCreate(Sender: TObject);
 begin
   FZoom := 100;
+  // skin of the command line (set before the form was created): one-line controls at
+  // its field height, before their WinUI controls are created
+  FLines := SkinLines(GallerySkinName);
+  // size and position kept from one session to the next (RememberPlacement), except for
+  // a skin of the command line: several Galleries side by side
+  if GallerySkinName <> TWUIStyleManager.SystemStyleName then
+    RememberPlacement := False;
+  FitLineHeights(Self, TSkinLines.Fluent, FLines);
+  gridOrders.CellHeight := FLines.GridRow;
+  tsCompact.Enabled := FLines.IsFluent;
+  LoadOrders;
+  FillSkins;
   FillZoomContacts;
+  // Activation: how this Gallery was started; a link or a file opens on its page
+  lblActLaunch.Caption := ActivationText(WUIGetActivation);
+  WUIOnActivated :=
+    procedure(A: TWUIActivation)
+    begin
+      ActivationForwarded(A);
+    end;
+  UpdateActRegistration;
+  if WUIGetActivation.Kind in [akFile, akProtocol, akNotification] then
+    ShowActivationPage;
   // delivery within the next three months
   dpDelivery.MinDate := Date;
   dpDelivery.MaxDate := IncMonth(Date, 3);
@@ -1103,6 +1172,110 @@ begin
     Density := wdDefault;
 end;
 
+// Skins (GallerySkins): Fluent, then those of the Skins folder; the active one selected
+procedure TfrmGallery.FillSkins;
+begin
+  FFillingSkins := True;
+  try
+    cbSkin.Items.BeginUpdate;
+    try
+      cbSkin.Items.Clear;
+      cbSkin.Items.Add(TWUIStyleManager.SystemStyleName);
+      for var N in GallerySkinNames do
+        cbSkin.Items.Add(N);
+    finally
+      cbSkin.Items.EndUpdate;
+    end;
+    cbSkin.ItemIndex := Max(0, cbSkin.Items.IndexOf(GallerySkinName));
+  finally
+    FFillingSkins := False;
+  end;
+end;
+
+procedure TfrmGallery.cbSkinChange(Sender: TObject);
+begin
+  // filling, or the selection given back by the native list once loaded
+  if FFillingSkins or (cbSkin.ItemIndex < 0) or SameText(cbSkin.Items[cbSkin.ItemIndex], GallerySkinName) then
+    Exit;
+  ApplySkin(cbSkin.Items[cbSkin.ItemIndex]);
+end;
+
+// A skin with the window open: its colors change at once, but its sizes, implicit styles
+// and templates are read when the controls are created, so they are created again (as
+// for the density). The one-line controls take the skin's field height first.
+procedure TfrmGallery.ApplySkin(const AName: string);
+begin
+  if not SetGallerySkin(AName) then
+  begin
+    FillSkins;   // refused: the previous skin stays selected
+    Exit;
+  end;
+  var Lines := SkinLines(AName);
+  if not Lines.IsFluent and tsCompact.Checked then
+  begin
+    // the skin sets the size of the fields: the compact density is turned off
+    tsCompact.Checked := False;
+    Density := wdDefault;
+  end;
+  tsCompact.Enabled := Lines.IsFluent;
+  FitLineHeights(Self, FLines, Lines);
+  gridOrders.CellHeight := Lines.GridRow;
+  FLines := Lines;
+  for var I := 0 to ControlCount - 1 do
+    if (Controls[I] is TWUIControl) and not TWUIControl(Controls[I]).IsWindowTitleBar then
+      TWUIControl(Controls[I]).RecreatePeer;
+  WUIRequestLayout;
+end;
+
+// Data grid: orders in a TFDMemTable made in code (the grid reads any TDataSet)
+procedure TfrmGallery.LoadOrders;
+const
+  Customers: array[0..7] of string = ('Contoso', 'Fabrikam', 'Northwind', 'Adventure Works',
+    'Tailspin Toys', 'Wide World Importers', 'Litware', 'Proseware');
+  Countries: array[0..5] of string = ('France', 'Germany', 'Japan', 'Canada', 'Brazil', 'Morocco');
+  Carriers: array[0..2] of string = ('Express', 'Standard', 'Freight');
+  Notes: array[0..3] of string = ('Leave at reception', 'Gift wrap', 'Call before delivery', '');
+begin
+  var Orders := TFDMemTable.Create(Self);
+  Orders.FieldDefs.Add('Order', ftString, 10);
+  Orders.FieldDefs.Add('Customer', ftString, 30);
+  Orders.FieldDefs.Add('Country', ftString, 20);
+  Orders.FieldDefs.Add('Date', ftDate);
+  Orders.FieldDefs.Add('Qty', ftInteger);
+  Orders.FieldDefs.Add('Amount', ftCurrency);
+  Orders.FieldDefs.Add('Paid', ftBoolean);
+  // not in the columns: shown in the row details (RowDetails, DetailFields empty)
+  Orders.FieldDefs.Add('Carrier', ftString, 20);
+  Orders.FieldDefs.Add('Tracking', ftString, 20);
+  Orders.FieldDefs.Add('Note', ftString, 60);
+  Orders.CreateDataSet;
+  for var I := 1 to 60 do
+    Orders.AppendRecord([Format('SO-%.4d', [1000 + I]), Customers[(I * 5) mod 8], Countries[(I * 7) mod 6],
+      EncodeDate(2026, 1 + I mod 12, 1 + (I * 11) mod 28), 1 + (I * 13) mod 40,
+      (10 + (I * 37) mod 90) * 12.5, I mod 3 <> 0, Carriers[I mod 3],
+      Format('%s-%.6d', [Copy(Carriers[I mod 3], 1, 2).ToUpper, 482000 + I * 137]), Notes[I mod 4]]);
+  Orders.First;
+  dsOrders.DataSet := Orders;
+end;
+
+procedure TfrmGallery.chkGridEditClick(Sender: TObject);
+begin
+  gridOrders.ReadOnly := not chkGridEdit.Checked;
+end;
+
+procedure TfrmGallery.chkGridDetailsClick(Sender: TObject);
+begin
+  gridOrders.RowDetails := chkGridDetails.Checked;
+end;
+
+procedure TfrmGallery.chkGridGroupClick(Sender: TObject);
+begin
+  if chkGridGroup.Checked then
+    gridOrders.GroupField := 'Country;Customer'   // two levels, each folds on its own
+  else
+    gridOrders.GroupField := '';
+end;
+
 // English captions for MessageDlg / InputQuery buttons and titles
 procedure SetEnglishDialogCaptions;
 const
@@ -1115,6 +1288,112 @@ begin
   for var T := Low(TMsgDlgType) to High(TMsgDlgType) do
     WUIDialogTitles[T] := Titles[T];
 end;
+
+{ Activation }
+
+const
+  // link scheme and file type of the Activation page
+  ACT_SCHEME = 'winuigallery';
+  ACT_EXT = '.wuigallery';
+
+function ActivationText(const A: TWUIActivation): string;
+begin
+  case A.Kind of
+    akLaunch:
+      if A.Arguments = '' then
+        Result := 'Launch, no arguments'
+      else
+        Result := 'Launch: ' + A.Arguments;
+    akFile: Result := 'File (' + A.Verb + '): ' + string.Join(', ', A.Files);
+    akProtocol: Result := 'Link: ' + A.Uri;
+    akStartup: Result := 'Sign-in (startup task ' + A.TaskId + ')';
+    akNotification: Result := 'Notification: ' + A.Arguments;
+  else
+    Result := Format('Other activation (ExtendedActivationKind %d)', [A.RawKind]);
+  end;
+end;
+
+procedure TfrmGallery.ShowActivationPage;
+begin
+  for var I := 0 to nav.Items.Count - 1 do
+    if nav.Items[I].Page = pgActivation then
+    begin
+      nav.ItemIndex := I;    // set in code: no OnChange
+      navChange(nav);
+      Exit;
+    end;
+end;
+
+// Another launch (link, file, command line) came to this Gallery, now in the foreground
+procedure TfrmGallery.ActivationForwarded(const A: TWUIActivation);
+begin
+  lstActivations.Items.Insert(0, FormatDateTime('hh:nn:ss  ', Now) + ActivationText(A));
+  ShowActivationPage;
+end;
+
+// Registered: the file type has the Gallery among its applications (OpenWithProgids)
+procedure TfrmGallery.UpdateActRegistration;
+var
+  Names: TStringList;
+begin
+  if WUIIsPackaged then
+  begin
+    btnActRegister.Enabled := False;
+    btnActUnregister.Enabled := False;
+    lblActRegState.Caption := 'Packaged app: declared in the manifest';
+    Exit;
+  end;
+  var Registered := False;
+  var R := TRegistry.Create(KEY_READ);
+  Names := TStringList.Create;
+  try
+    R.RootKey := HKEY_CURRENT_USER;
+    if R.OpenKeyReadOnly('Software\Classes\' + ACT_EXT + '\OpenWithProgids') then
+    begin
+      R.GetValueNames(Names);
+      Registered := Names.Count > 0;
+    end;
+  finally
+    Names.Free;
+    R.Free;
+  end;
+  btnActLink.Enabled := Registered;
+  btnActFile.Enabled := Registered;
+  btnActUnregister.Enabled := Registered;
+  if Registered then
+    lblActRegState.Caption := 'Registered for this Gallery'
+  else
+    lblActRegState.Caption := 'Not registered';
+end;
+
+procedure TfrmGallery.btnActRegisterClick(Sender: TObject);
+begin
+  WUIRegisterProtocol(ACT_SCHEME, 'WinUI for Delphi Gallery');
+  WUIRegisterFileTypes([ACT_EXT], 'WinUI for Delphi Gallery sample');
+  UpdateActRegistration;
+end;
+
+procedure TfrmGallery.btnActUnregisterClick(Sender: TObject);
+begin
+  WUIUnregisterProtocol(ACT_SCHEME);
+  WUIUnregisterFileTypes([ACT_EXT]);
+  UpdateActRegistration;
+end;
+
+// Opened by Windows as from a browser or the Explorer: a new Gallery process starts,
+// gives its activation to this one (single instance) and ends
+procedure TfrmGallery.btnActLinkClick(Sender: TObject);
+begin
+  ShellExecute(0, 'open', PChar(ACT_SCHEME + ':hello?from=gallery'), nil, nil, SW_SHOWNORMAL);
+end;
+
+procedure TfrmGallery.btnActFileClick(Sender: TObject);
+begin
+  var F := TPath.Combine(TPath.GetTempPath, 'Sample' + ACT_EXT);
+  TFile.WriteAllText(F, 'WinUI for Delphi Gallery sample');
+  ShellExecute(0, 'open', PChar(F), nil, nil, SW_SHOWNORMAL);
+end;
+
 
 initialization
   SetEnglishDialogCaptions;

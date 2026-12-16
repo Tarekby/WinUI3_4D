@@ -22,7 +22,7 @@ interface
 
 const
   WUIVersionMajor = 1;
-  WUIVersionMinor = 0;
+  WUIVersionMinor = 1;
   WUIVersionPatch = 0;
   WUIVersionBuild = 0;
   /// Étiquette de préversion (ex. 'beta.1') ; vide pour une version publiée

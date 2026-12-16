@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0-blue" alt="Version 1.0">
+  <img src="https://img.shields.io/badge/version-1.1-blue" alt="Version 1.1">
   <img src="https://img.shields.io/badge/licence-MPL%202.0-brightgreen" alt="Licence MPL 2.0">
   <img src="https://img.shields.io/badge/Delphi-13-red" alt="Delphi 13">
   <img src="https://img.shields.io/badge/Windows%20App%20SDK-2.x-0078D4" alt="Windows App SDK 2.x">
@@ -55,30 +55,36 @@ du WinUI 3 dans une fiche VCL existante avec `TWUIHost`, et moderniser un écran
 - **Liaison aux données** : LiveBindings pour les contrôles, `TWUIDataBinder` pour les fiches de saisie, et une **grille de données** très complète.
 - **Designer XAML dans l'IDE** : aperçu en direct pendant la frappe, glisser-déposer depuis la palette, poignées de redimensionnement, inspecteur de propriétés et d'événements, éditeur XAML avec la complétion du Code Insight, F12 entre XAML et code, rechargement à chaud à l'exécution.
 - **MVVM** : `{Binding}` vers de simples objets Delphi, commandes, validation, convertisseurs, données de conception.
-- **Des extensions** à étudier et à étendre : ComboBox effaçable, ComboBox à sélection multiple, ComboBox à icônes, photos, groupes et recherche, ComboBox de recherche à plusieurs colonnes, sélecteur de plage de dates, grille de données, utilisables au designer comme en XAML.
+- **Des extensions** à étudier et à étendre : ComboBox effaçable, ComboBox à sélection multiple, ComboBox à icônes, photos, groupes et recherche, ComboBox de recherche à plusieurs colonnes, sélecteur de plage de dates, grille de données, étapes d'un parcours, code à usage unique, force d'un mot de passe, bouton à maintenir pour confirmer, utilisables au designer comme en XAML.
+- **Couche de composition** : ressorts, expressions, images clés, projecteur, parallaxe, flou, ombres portées et inertie, animés par le compositeur sur son propre fil (`WinUI.Composition`).
+- **Accessible** : UI Automation native pour le Narrateur et l'Accès vocal, touches d'accès au clavier, et des contrôles d'une ligne qui grandissent avec la taille du texte de Windows.
 - **Un IDE traduit** en anglais, français, allemand et japonais.
 - **Applications Win32 et Win64**, pour l'IDE RAD Studio 32 bits comme 64 bits.
 
 ![Showcase XAML](docs/images/xaml-showcase.png)
 
-## Nouveautés de la 1.0
+## Nouveautés de la 1.1
 
-- **Windows App SDK 2** : tout runtime 2.x convient (2.0, 2.7…). Un fond système sur un seul panneau (`TWUIPanel.Backdrop` : Mica ou Acrylic, `SystemBackdropElement` en XAML), des éléments de menu partagés (`TWUIMenuEntry.Split`, `SplitMenuFlyoutItem` en XAML). Pour un parc resté en 1.8, définir `WUI_SDK18` et recompiler.
-- **XAML embarqué comme un DFM** : une unité lie sa page par `{$R *.xaml.res}`, et la ressource est générée avant chaque compilation, par l'IDE ou par `build.bat`. Plus de fichier `.rc` à côté des `.xaml`.
-- **Éditeur XAML dans l'onglet Conception** : coloration, numéros de ligne, complétion du Code Insight et vérifications en direct, sans moteur de navigateur à distribuer.
-- **XamlLint** : chaque `.xaml` est vérifié avec son code-behind avant chaque compilation (noms en double, gestionnaires absents, ressources inconnues, liaisons vers des propriétés absentes…), et en ligne de commande avec `Tools\XamlLint`.
-- **ComboBoxEx** : icônes ou photos rondes, deuxième ligne, groupes et recherche à la frappe, au designer comme en XAML.
-- **Livrer une application** : `Tools\Deploy\deploy-app.ps1` prépare un dossier prêt à copier et vérifie qu'il démarre ; `Tools\msix\make-msix.ps1` produit un package MSIX ; `WinUI.CrashReport` écrit un rapport et un minidump quand une application plante.
-- **Version** affichée sur l'écran de démarrage de RAD Studio et dans **Aide > À propos**, et lisible par le code (`WUIVersionString`, `WinUI.Version`).
+- **Quatre nouveaux composants** (`WinUI.Ext.ExtraControls`), au designer comme en XAML : **ProgressSteps** (les étapes d'un parcours, avec un état d'erreur et un clic pour revenir à une étape terminée), **CodeBox** (une case par caractère pour un code à usage unique), **PasswordStrength** (un mot de passe avec sa jauge de force) et **HoldButton** (à maintenir enfoncé pour confirmer une action risquée).
+
+![ProgressSteps, CodeBox, PasswordStrength et HoldButton](docs/images/extras.png)
+
+- **Grille de données** : regroupement sur plusieurs niveaux, détail dépliable sous la ligne, titres sur deux niveaux (bandes), cases de sélection, et points d'extension pour les composants bâtis sur la grille.
+- **Couche de composition** (`WinUI.Composition`) : ressorts, animations d'expression, images clés, projecteur qui suit le pointeur, profondeur et parallaxe, flou d'arrière-plan, ombres portées et inertie ; voir `Samples\Designer\CompositionDemo`.
+- **Rôles de design** (`WinUI.Design`) : des surfaces nommées (page, section, carte, bandeau…), des rôles de texte et un niveau de mouvement que le style définit : un style change l'allure de pages entières, pas seulement celle des contrôles.
+- **Accessibilité** : les contrôles d'une ligne grandissent avec la taille du texte de Windows au lieu de couper leur texte, et le HoldButton propose une confirmation au Narrateur, à l'Accès vocal et au clavier.
+- **Plug-ins de l'aperçu** : un paquet d'extension ajoute ses balises XAML à l'aperçu de l'IDE par une `*XamlPlugin.dll` ; un composant du designer peut avoir sa propre balise XAML.
+- **Correctifs** : plus de fuite mémoire de la barre de titre native à la fermeture d'une fenêtre, plus de violation d'accès à la fermeture de RAD Studio avec un paquet d'extension chargé.
 
 La liste complète est dans [CHANGELOG.md](CHANGELOG.md).
 
 ## La grille de données
 
 `TWUIDataGrid` est une grille liée aux données, complète, faite de contrôles WinUI natifs :
-tri sur plusieurs colonnes, filtre par colonne, regroupement avec groupes repliables, colonnes figées,
+tri sur plusieurs colonnes, filtre par colonne, regroupement sur plusieurs niveaux avec groupes repliables, colonnes figées,
 largeur et ordre des colonnes réglables, saisie en place (texte, dates, références, listes de choix, cases à cocher),
-colonnes en lecture seule, totaux en pied, chargement par pages pour les gros volumes, disposition mémorisée et copie dans le presse-papiers.
+colonnes en lecture seule, totaux en pied, détail dépliable sous la ligne, titres sur deux niveaux, cases de sélection,
+chargement par pages pour les gros volumes, disposition mémorisée et copie dans le presse-papiers.
 Reliez-la à un `TDataSource`, ou par **LiveBindings** avec `TLinkGridToDataSource`.
 
 ![Grille de données](docs/images/datagrid.png)
@@ -115,10 +121,14 @@ Donnez votre identité à l'application, sans perdre la qualité de Fluent.
 - **Thème clair, sombre ou celui du système**, couleur d'accent de Windows ou la vôtre, fonds **Mica** et **Acrylic**.
 - **Livre de styles** : posez un `TWUIStyleBook` sur la fiche principale et choisissez le style de l'application dans l'inspecteur d'objets, comme les styles VCL ou le `TStyleBook` de FMX. Les styles sont enregistrés dans le DFM.
 - **Éditeur de styles dans l'IDE** (double-clic sur le livre de styles) : créez un style à partir de quelques graines (accent, teinte des neutres, profondeur des fonds, arrondi, police) avec un aperçu immédiat et un **contrôle automatique des contrastes** (WCAG 4,5:1) dans les deux thèmes. Import et export en `.xaml`.
-- **Styles prêts à l'emploi** (`Fluent`, `Slate`, `Sand`) et dix autres dans l'exemple StyleDemo.
+- **Styles prêts à l'emploi** (`Fluent`, `Slate`, `Sand`) et plus de vingt dans l'exemple StyleDemo ; la Gallery passe d'une skin à l'autre parmi quatorze pendant qu'elle tourne (Paramètres, ou `/skin=Nom` en ligne de commande).
 - **Styles par zone** : `WinUIStyleName` sur une fiche, une page, un panneau ou une zone d'accueil dans la VCL lui donne son propre style, comme le `StyleName` des contrôles VCL. Le changement s'applique aussitôt, fenêtre ouverte.
 - **Pont avec les styles VCL** : dans une application VCL habillée d'un style VCL, les zones WinUI suivent le style VCL actif, couleurs et thème compris.
 - **En XAML** : un `Styles.xaml` partagé par toutes les pages (comme `App.xaml`), des retouches légères d'un seul contrôle, et l'aperçu de l'IDE affiche vos pages avec les styles du projet.
+
+La même page de la Gallery avec six de ses skins ; chacune est un simple dictionnaire de ressources XAML posé sur les contrôles natifs :
+
+![La Gallery avec six skins](docs/images/skins.png)
 
 ```pascal
 var Seed := TWUIStyleSeed.Create('Ocean');
@@ -137,6 +147,15 @@ Les animations Fluent sont natives : fluides, accélérées par le GPU et cohér
 - **Depuis Delphi** (`WinUI.Motion`) : posez une valeur, la transition l'anime : `WUITranslate`, `WUISetZoom`, `WUISetRotation`, `WUISetElevation` ; rejouez une entrée avec `WUIPlayEntrance` ; lancez un storyboard avec `Storyboard('Pulse').&Begin`.
 - **Animations connectées** : un élément vole d'une page à la suivante (`WUIConnectedPrepare` / `WUIConnectedStart`).
 - **Transitions de pages** : zoom avant, entrée, glissement depuis n'importe quel côté ; le retour arrière les rejoue à l'envers.
+- **Couche de composition** (`WinUI.Composition`) : ressorts au survol et à l'appui, animations d'expression pilotées par le pointeur ou le défilement, images clés sans fin, projecteur radial qui suit le pointeur, parallaxe, flou et saturation de l'arrière-plan, ombres portées qui grandissent, inertie par l'`InteractionTracker`. Tout tourne sur le fil du compositeur ; les animations réduites suivent le réglage de Windows.
+
+![Couche de composition](docs/images/composition.png)
+
+## Accessibilité
+
+- Chaque contrôle garde sa prise en charge native d'**UI Automation** : le Narrateur, l'Accès vocal et le clavier fonctionnent d'emblée ; `FocusControl` sur un libellé donne à son contrôle un nom accessible et une touche d'accès.
+- **Taille du texte** (Paramètres > Accessibilité > Taille du texte) : les contrôles d'une ligne (boutons, zones de texte, listes déroulantes, sélecteurs, libellés) grandissent avec le texte au lieu de le couper, en direct, fenêtre ouverte. `WUITextScaleFactor` donne la taille en vigueur.
+- Les contrôles qui demandent un appui long (HoldButton) proposent une confirmation à qui ne peut pas les maintenir.
 
 ## Navigation et structure de l'application
 
@@ -220,11 +239,12 @@ Tools\Deploy\deploy-app.ps1 -Project Samples\Xaml\Showcase -Platform Win64 -Zip
 | `Samples\Designer\Gallery` | Tous les contrôles, page par page, dans une application au designer |
 | `Samples\Designer\Showcase` | Une application complète construite au designer |
 | `Samples\Designer\DataGridShowcase` | La grille de données : tri, filtres, regroupement, saisie, maître-détail, gros volumes |
+| `Samples\Designer\CompositionDemo` | La couche de composition : ressorts, projecteur, expressions, images clés, profondeur, parallaxe, effets, ombres, inertie |
 | `Samples\Designer\…` | Démos ciblées : dialogues, menus, onglets, listes, disposition, média, LiveBindings, intégration VCL, styles… |
 | `Samples\Xaml\Showcase` | Une application XAML complète : navigation, MVVM, dialogues, styles, animations, glisser-déposer |
 | `Samples\Xaml\DataModuleGrid` | Un data module et une fenêtre XAML dont la grille est liée par LiveBindings |
 | `Samples\Xaml\Contacts`, `Navigation`, `Profil`, `VclPages` | Bases du XAML, navigation par pages, MVVM, pages XAML dans une fiche VCL |
-| `Samples\Extensible` | Les composants d'extension (ComboBoxEx compris), au designer et en XAML |
+| `Samples\Extensible` | Les composants d'extension : ComboBoxEx, et ProgressSteps, CodeBox, PasswordStrength et HoldButton dans `SignupDemo`, au designer et en XAML |
 
 ## Arborescence
 
@@ -243,7 +263,7 @@ Tools\              livraison, package MSIX, XamlLint, outils de compilation
 
 ## État du projet
 
-**Version 1.0.** Le kit est utilisé et testé tous les jours, avec des tests de non-régression automatisés,
+**Version 1.1.** Le kit est utilisé et testé tous les jours, avec des tests de non-régression automatisés,
 en Win32 et en Win64. À partir de la 1.0, les numéros de version suivent le versionnage sémantique : un changement incompatible seulement dans une nouvelle version majeure.
 Retours, signalements de bogues et pull requests sont les bienvenus.
 
@@ -261,7 +281,7 @@ WinUI for Delphi est un projet indépendant, sans lien avec Microsoft ni Embarca
 
 ## Captures d'écran
 
-Les écrans ci-dessous viennent de l'exemple XAML Showcase (`Samples\Xaml\Showcase`) et, pour la grille, de `Samples\Designer\DataGridShowcase`, tels qu'ils s'exécutent : contrôles WinUI 3 natifs, Mica, typographie Fluent et couleur d'accentuation du système.
+Les écrans ci-dessous viennent de l'exemple XAML Showcase (`Samples\Xaml\Showcase`) et, pour la grille, de la Gallery (`Samples\Designer\Gallery`), tels qu'ils s'exécutent : contrôles WinUI 3 natifs, Mica, typographie Fluent et couleur d'accentuation du système.
 
 **Contrôles** : boutons, boutons partagés, boutons radio, interrupteur, curseur, zone numérique, notation, zones de texte
 
@@ -283,6 +303,6 @@ Les écrans ci-dessous viennent de l'exemple XAML Showcase (`Samples\Xaml\Showca
 
 ![Extensions](docs/images/shot-extensions.png)
 
-**Grille de données** : regroupement avec totaux, filtres par colonne, colonnes figées
+**Grille de données** : titres sur deux niveaux, regroupement sur deux niveaux avec totaux, détail dépliable sous la ligne
 
 ![Grille de données](docs/images/datagrid.png)

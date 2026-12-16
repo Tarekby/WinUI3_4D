@@ -135,6 +135,8 @@ type
     FMenuBinding: TWUIMenuBinding;
     FContextMenu: TWUICustomContextFlyout;
     FCodeChange: Integer;
+    FHasHeader: Boolean;   // Header natif non vide (SetHeaderText)
+    FTextMinHeight: Boolean;   // MinHeight local posé par ApplyLiveHeight (texte agrandi)
     FFocusInside: Boolean;   // focus dans le contrôle (lui ou un descendant) : OnEnter fait
     FGotFocusToken, FLostFocusToken: EventRegistrationToken;   // HookFocus, retirés par DetachPeer
     FStyleKey: string;
@@ -153,6 +155,14 @@ type
     FDragText: string;
     FApplied: TWUIPeerApplied;   // posé sur le contrôle WinUI courant
     FNoHitTest: Boolean;         // HitTest à False (IsHitTestVisible)
+    FAccessibleName: string;
+    FAccessibleDescription: string;
+    FNoTabStop: Boolean;         // TabStop à False (IsTabStop)
+    procedure SetAccessibleName(const Value: string);
+    procedure SetAccessibleDescription(const Value: string);
+    function GetTabStop: Boolean;
+    procedure SetTabStop(const Value: Boolean);
+    procedure WriteAccessibilityAttributes(SB: TStringBuilder; AAttrStart: Integer);
     function GetHitTest: Boolean;
     procedure SetHitTest(const Value: Boolean);
     procedure SetOnDropFiles(const Value: TWUIDropFilesEvent);
@@ -211,6 +221,9 @@ type
     /// Éléments de propriété communs, juste après le « > » de la balise ouvrante :
     /// ressources de couleur, mouvement (Motion), menu contextuel initial (PopupMenu)
     procedure WriteCommonContent(SB: TStringBuilder);
+    /// AccessibleName posé sur le contrôle WinUI affiché (s'il n'est pas vide) : à
+    /// appeler après avoir remplacé le nom accessible natif
+    procedure ApplyAccessibleName;
     class procedure Attr(SB: TStringBuilder; const AName, AValue: string);
     class procedure AttrBool(SB: TStringBuilder; const AName: string; AValue: Boolean);
     class procedure AttrFloat(SB: TStringBuilder; const AName: string; AValue: Double);
@@ -248,6 +261,10 @@ type
     /// Hauteur native d'une ligne en densité compacte (champs de saisie,
     /// listes déroulantes : 24) ; 0 si la densité ne la change pas
     function CompactHeight: Integer; virtual;
+    /// Contrôle d'une ligne de texte (bouton, champ, liste déroulante) : avec un texte
+    /// agrandi dans Windows (Accessibilité > Taille du texte), il grandit au lieu de
+    /// couper son texte, sa hauteur de conception devenant un minimum
+    function GrowsWithText: Boolean; virtual;
     /// Hauteur d'une ligne selon la densité en vigueur (32 ou CompactHeight)
     function LineHeight: Integer;
     /// Setter de Header : champ, taille au designer (AdjustSize, contrôle d'une
@@ -301,6 +318,13 @@ type
     /// Hauteur décidée par WinUI (ex. Expander replié) : la mise en page ne
     /// l'impose pas, et les contrôles alTop/alBottom suivants se décalent
     function LiveAutoHeight: Boolean; virtual;
+    /// Hauteur laissée à WinUI à l'exécution : LiveAutoHeight, ou texte agrandi
+    function LiveGrows: Boolean;
+    /// Hauteur de l'élément natif à l'exécution (AHeight : celle de conception, en DIP)
+    procedure ApplyLiveHeight(const FE: IFrameworkElement; AHeight: Single);
+    /// Taille du texte de Windows changée (fenêtre affichée), avant la nouvelle mise en
+    /// page : pour un contrôle qui place lui-même ses enfants (barre de titre)
+    procedure TextScaleChanged; virtual;
     /// Barre de titre de la fenêtre (TWUITitleBar posée sur une fiche WinUI) :
     /// placée par la fiche au-dessus du menu, hors de la mise en page
     function IsWindowTitleBar: Boolean; virtual;
@@ -338,6 +362,19 @@ type
     /// va à ce qui est dessous. Dans une TWUITitleBar, il déplace alors la fenêtre
     property HitTest: Boolean read GetHitTest write SetHitTest default True;
     property Hint;
+    /// Nom lu par le Narrateur et les outils d'accessibilité (AutomationProperties.Name).
+    /// '' : celui que WinUI déduit (texte du contrôle, libellé lié par FocusControl,
+    /// infobulle d'un bouton à icône seule). Indispensable pour un contrôle sans texte
+    property AccessibleName: string read FAccessibleName write SetAccessibleName;
+    /// Description lue après le nom (AutomationProperties.HelpText). '' : la partie
+    /// longue du Hint (« court|long »), s'il en a une
+    property AccessibleDescription: string read FAccessibleDescription write SetAccessibleDescription;
+    /// Ordre de tabulation parmi les contrôles du même parent, comme en VCL : écrit en
+    /// TabIndex quand il diffère de l'ordre des contrôles. Lu à la création du contrôle WinUI
+    property TabOrder;
+    /// False : Tab saute le contrôle (IsTabStop), qui reste focalisable au clic.
+    /// Remplace TWinControl.TabStop (fenêtre VCL support, jamais focalisée)
+    property TabStop: Boolean read GetTabStop write SetTabStop default True;
     property Margins;
     /// Menu contextuel WinUI (clic droit) : TWUIContextMenu (MenuFlyout) ou
     /// TWUICommandBarFlyout (CommandBarFlyout) ; prioritaire sur PopupMenu
@@ -374,7 +411,10 @@ type
   end;
 
   // ---------------------------------------------------------------- Label
-  TWUITextStyle = (tsBody, tsBodyStrong, tsCaption, tsSubtitle, tsTitle, tsTitleLarge, tsDisplay);
+  /// Rôle du texte : styles de texte de Fluent, que le style de l'application peut
+  /// redéfinir (WUIText<Rôle>, WinUI.Design). tsNumber : grand chiffre (indicateurs)
+  TWUITextStyle = (tsBody, tsBodyStrong, tsCaption, tsSubtitle, tsTitle, tsTitleLarge, tsDisplay,
+    tsNumber);
   /// Couleur de texte ou d'icône : pinceaux de thème WinUI (suivent le thème clair /
   /// sombre). tcDefault : couleur du texte par défaut
   TWUITextColor = (tcDefault, tcSecondary, tcTertiary, tcAccent, tcCritical, tcCaution, tcSuccess);
@@ -454,6 +494,10 @@ procedure WUICompactPickerFlyouts(AAdd: Boolean);
 /// Densité changée au designer : les contrôles d'une ligne restés à la hauteur
 /// standard (ou compacte) prennent l'autre, l'aperçu est redessiné
 procedure WUIDensityChanged(AContainer: TWinControl);
+/// Taille du texte choisie dans Windows (Accessibilité > Taille du texte : 1 à 2,25,
+/// UISettings.TextScaleFactor) ; WinUI l'applique aux textes, et les fenêtres WinUI
+/// for Delphi refont leur mise en page quand elle change
+function WUITextScaleFactor: Double;
 /// <FontIcon Glyph="&#x…;"/> (ou AElement : FontIconSource…) d'une icône, '' si
 /// aucune ; Standalone : avec les espaces de noms, pour XamlReader
 function WUIGlyphXaml(const AIcon: string; const AElement: string = 'FontIcon'; ASize: Integer = 0;
@@ -467,6 +511,13 @@ function WUIHStr(H: HSTRING): string;
 
 /// Couleur VCL en couleur XAML (#FFRRGGBB) ; clNone : Transparent
 function WUIColorXaml(AColor: TColor): string;
+
+/// Texte affiché d'une Caption VCL : « &x » donne x (touche d'accès), « && » donne &.
+/// Un & suivi d'une espace ou d'un signe reste tel quel (« Prix & taxes »)
+function WUICaptionText(const ACaption: string): string;
+/// Touche d'accès d'une Caption VCL (lettre ou chiffre après le premier & seul, en
+/// majuscule) ; '' sans touche d'accès
+function WUICaptionAccessKey(const ACaption: string): string;
 
 /// Pinceau uni WinUI d'une couleur VCL (clNone : transparent)
 function WUISolidBrush(AColor: TColor): IInspectable;
@@ -1618,7 +1669,163 @@ begin
     AttrBool(SB, 'IsHitTestVisible', False);
   if Hint <> '' then
     Attr(SB, 'ToolTipService.ToolTip', GetShortHint(Hint));   // « court|long » : court
+  WriteAccessibilityAttributes(SB, AAttrStart);
   WriteStyleAttributes(SB, AAttrStart);
+end;
+
+// Attribut AName remplacé s'il est déjà écrit depuis AStart (le contrôle a pu poser le
+// sien), sinon ajouté
+procedure ReplaceAttr(SB: TStringBuilder; AStart: Integer; const AName, AValue: string);
+begin
+  var S := SB.ToString(AStart, SB.Length - AStart);
+  var P := Pos(' ' + AName + '="', S);
+  if P > 0 then
+  begin
+    var Q := PosEx('"', S, P + Length(AName) + 3);
+    if Q > 0 then
+      SB.Remove(AStart + P - 1, Q - P + 1);
+  end;
+  WUIAttr(SB, AName, AValue);
+end;
+
+function HasAttr(SB: TStringBuilder; AStart: Integer; const AName: string): Boolean;
+begin
+  Result := Pos(' ' + AName + '="', SB.ToString(AStart, SB.Length - AStart)) > 0;
+end;
+
+// Ordre de tabulation des enfants de AParent différent de leur ordre (celui du XAML)
+function CustomTabOrder(AParent: TWinControl): Boolean;
+begin
+  var Last := -1;
+  for var I := 0 to AParent.ControlCount - 1 do
+    if AParent.Controls[I] is TWUIControl then
+    begin
+      var T := TWUIControl(AParent.Controls[I]).TabOrder;
+      if T < Last then
+        Exit(True);
+      Last := T;
+    end;
+  Result := False;
+end;
+
+// Libellé (TWUILabel.FocusControl) qui désigne AControl, cherché parmi les composants
+// de la fiche ; nil sans libellé
+function LabelOf(AControl: TWUIControl): TWUILabel;
+begin
+  Result := nil;
+  if AControl.Owner <> nil then
+    for var I := 0 to AControl.Owner.ComponentCount - 1 do
+      if (AControl.Owner.Components[I] is TWUILabel) and
+        (TWUILabel(AControl.Owner.Components[I]).FocusControl = AControl) then
+        Exit(TWUILabel(AControl.Owner.Components[I]));
+end;
+
+procedure TWUIControl.WriteAccessibilityAttributes(SB: TStringBuilder; AAttrStart: Integer);
+begin
+  if FAccessibleName <> '' then
+    ReplaceAttr(SB, AAttrStart, 'AutomationProperties.Name', FAccessibleName);
+  var Desc := FAccessibleDescription;
+  if (Desc = '') and (Pos('|', Hint) > 0) then
+    Desc := GetLongHint(Hint);
+  if Desc <> '' then
+    ReplaceAttr(SB, AAttrStart, 'AutomationProperties.HelpText', Desc);
+  if (Parent <> nil) and CustomTabOrder(Parent) then
+    Attr(SB, 'TabIndex', IntToStr(TabOrder));
+  if FNoTabStop then
+    AttrBool(SB, 'IsTabStop', False);
+  // libellé lié (FocusControl) : nom accessible du contrôle, et sa touche d'accès
+  // (« &Nom » : Alt, N donne le focus au contrôle)
+  var L := LabelOf(Self);
+  if L <> nil then
+  begin
+    if not HasAttr(SB, AAttrStart, 'AutomationProperties.LabeledBy') then
+      SB.Append(' AutomationProperties.LabeledBy="{Binding ElementName=').Append(L.XamlName).Append('}"');
+    var Key := WUICaptionAccessKey(L.Caption);
+    if (Key <> '') and not HasAttr(SB, AAttrStart, 'AccessKey') then
+      Attr(SB, 'AccessKey', Key);
+  end;
+end;
+
+procedure TWUIControl.ApplyAccessibleName;
+begin
+  if IsLive and (FAccessibleName <> '') then
+    TAutomation_AutomationProperties.SetName(Peer as IDependencyObject, TWindowsString(FAccessibleName));
+end;
+
+// Nom ou description retirés : le contrôle WinUI est recréé, pour retrouver ce que le
+// contrôle pose lui-même (nom d'un bouton à icône, partie longue du Hint)
+procedure TWUIControl.SetAccessibleName(const Value: string);
+begin
+  if Value = FAccessibleName then
+    Exit;
+  FAccessibleName := Value;
+  if not IsLive then
+    Exit;
+  if Value <> '' then
+    ApplyAccessibleName
+  else
+    RecreatePeer;
+end;
+
+procedure TWUIControl.SetAccessibleDescription(const Value: string);
+begin
+  if Value = FAccessibleDescription then
+    Exit;
+  FAccessibleDescription := Value;
+  if not IsLive then
+    Exit;
+  if Value <> '' then
+    TAutomation_AutomationProperties.SetHelpText(Peer as IDependencyObject, TWindowsString(Value))
+  else
+    RecreatePeer;
+end;
+
+function TWUIControl.GetTabStop: Boolean;
+begin
+  Result := not FNoTabStop;
+end;
+
+procedure TWUIControl.SetTabStop(const Value: Boolean);
+begin
+  FNoTabStop := not Value;
+  if IsLive then
+    (Peer as IDependencyObject).SetValue(TUIElement.IsTabStopProperty, TPropertyValue.CreateBoolean(Value));
+end;
+
+function WUICaptionText(const ACaption: string): string;
+var
+  I: Integer;
+begin
+  Result := '';
+  I := 1;
+  while I <= Length(ACaption) do
+  begin
+    // & retiré devant & (littéral) ou devant une lettre ou un chiffre (touche d'accès)
+    if (ACaption[I] = '&') and (I < Length(ACaption)) and
+      ((ACaption[I + 1] = '&') or ACaption[I + 1].IsLetterOrDigit) then
+      Inc(I);
+    Result := Result + ACaption[I];
+    Inc(I);
+  end;
+end;
+
+function WUICaptionAccessKey(const ACaption: string): string;
+var
+  I: Integer;
+begin
+  Result := '';
+  I := 1;
+  while I < Length(ACaption) do
+  begin
+    if ACaption[I] = '&' then
+    begin
+      if ACaption[I + 1] = '&' then
+        Inc(I)                                 // && : & littéral
+      else if ACaption[I + 1].IsLetterOrDigit then
+        Exit(AnsiUpperCase(ACaption[I + 1]));
+    end;
+    Inc(I);
+  end;
 end;
 
 procedure TWUIControl.WriteCommonContent(SB: TStringBuilder);
@@ -1639,6 +1846,43 @@ end;
 function TWUIControl.LiveAutoHeight: Boolean;
 begin
   Result := False;
+end;
+
+procedure TWUIControl.TextScaleChanged;
+begin
+end;
+
+function TWUIControl.GrowsWithText: Boolean;
+begin
+  Result := CompactHeight > 0;
+end;
+
+function TWUIControl.LiveGrows: Boolean;
+begin
+  Result := LiveAutoHeight or (GrowsWithText and (WUITextScaleFactor > 1));
+end;
+
+procedure TWUIControl.ApplyLiveHeight(const FE: IFrameworkElement; AHeight: Single);
+begin
+  // Hauteur de conception gardée en minimum (bouton plus haut que la ligne native),
+  // sauf avec un en-tête : le modèle du TextBox reporte MinHeight sur la seule bordure
+  // du champ (TemplateBinding), l'en-tête serait compté deux fois
+  // (valeur locale retirée ensuite, pas mise à 0 : elle masquerait le MinHeight des styles,
+  // ex. densité compacte)
+  if GrowsWithText and (WUITextScaleFactor > 1) and not FHasHeader then
+  begin
+    FE.put_MinHeight(Max(0, AHeight));
+    FTextMinHeight := True;
+  end
+  else if FTextMinHeight then
+  begin
+    (FE as IDependencyObject).ClearValue(TFrameworkElement.MinHeightProperty);
+    FTextMinHeight := False;
+  end;
+  if LiveGrows then
+    FE.Height := NaN
+  else
+    FE.Height := Max(0, AHeight);
 end;
 
 function TWUIControl.IsWindowTitleBar: Boolean;
@@ -2050,12 +2294,17 @@ var
   H: IWUIHost;
 begin
   // Au designer : un contrôle WinUI for Delphi n'est affiché que dans une fiche WinUI
-  // ou dans un TWUIHost ; posé ailleurs (fiche VCL), il serait invisible
+  // ou dans un TWUIHost ; posé ailleurs (fiche VCL), il serait invisible. Une chaîne qui
+  // s'arrête sur un contrôle WinUI pas encore placé (sous-contrôle créé dans le constructeur
+  // d'un composé, ex. une grille interne) : c'est le SetParent de celui-ci qui vérifie.
   if (AParent <> nil) and (csDesigning in ComponentState) and not (csLoading in ComponentState) then
   begin
     P := AParent;
     while (P <> nil) and not Supports(P, IWUIHost, H) do
-      P := P.Parent;
+      if (P.Parent = nil) and (P is TWUIControl) then
+        Break
+      else
+        P := P.Parent;
     if P = nil then
       raise Exception.CreateFmt(XT(sNeedWinUIParent), [ClassName]);
   end;
@@ -2197,6 +2446,7 @@ end;
 
 procedure TWUIControl.SetHeaderText(var AField: string; const Value: string; AdjustSize: Boolean);
 begin
+  FHasHeader := Value <> '';
   if AdjustSize then
     HeaderSizeChanged(AField, Value);
   AField := Value;
@@ -2324,6 +2574,89 @@ begin
   except
     // application WinUI arrêtée (fermeture)
   end;
+end;
+
+{ Taille du texte de Windows }
+
+const
+  SUISettings = 'Windows.UI.ViewManagement.UISettings';
+
+type
+  IWUIUISettings2 = interface(IInspectable)
+    ['{BAD82401-2721-44F9-BB91-2BB228BE442F}']
+    function get_TextScaleFactor: Double; safecall;
+    function add_TextScaleFactorChanged(const AHandler: IUnknown): EventRegistrationToken; safecall;
+    procedure remove_TextScaleFactorChanged(AToken: EventRegistrationToken); safecall;
+  end;
+
+  // TypedEventHandler<UISettings, Object>
+  IWUITextScaleHandler = interface(IUnknown)
+    ['{2DBDBA9D-20DA-519D-9078-09F835BC5BC7}']
+    procedure Invoke(const ASender: IInspectable; const AArgs: IInspectable); safecall;
+  end;
+
+  // Appelé sur un fil quelconque : relit la taille, puis refait la mise en page des
+  // fenêtres sur le fil principal
+  TWUITextScaleHandler = class(TInterfacedObject, IWUITextScaleHandler, IWUIAgileObject)
+    procedure Invoke(const ASender: IInspectable; const AArgs: IInspectable); safecall;
+  end;
+
+var
+  GUISettings: IWUIUISettings2;
+  GTextScale: Double;
+  GTextScaleToken: EventRegistrationToken;
+
+procedure RelayoutHosts(AControl: TWinControl);
+var
+  H: IWUIHost;
+begin
+  if (AControl is TWUIControl) and TWUIControl(AControl).IsLive then
+    TWUIControl(AControl).TextScaleChanged;
+  if Supports(AControl, IWUIHost, H) and H.WUIIsLive then
+    H.WUIRequestLayout;
+  for var I := 0 to AControl.ControlCount - 1 do
+    if AControl.Controls[I] is TWinControl then
+      RelayoutHosts(TWinControl(AControl.Controls[I]));
+end;
+
+procedure TWUITextScaleHandler.Invoke(const ASender: IInspectable; const AArgs: IInspectable);
+var
+  S: IWUIUISettings2;
+begin
+  try
+    if Supports(ASender, IWUIUISettings2, S) then
+      GTextScale := S.get_TextScaleFactor;
+  except
+    Exit;
+  end;
+  TThread.Queue(nil,
+    procedure
+    begin
+      for var I := 0 to Screen.FormCount - 1 do
+        RelayoutHosts(Screen.Forms[I]);
+    end);
+end;
+
+function WUITextScaleFactor: Double;
+var
+  Insp: IInspectable;
+begin
+  if GTextScale = 0 then
+  begin
+    GTextScale := 1;
+    try
+      if Succeeded(RoActivateInstance(TWindowsString.Create(SUISettings), Insp)) and
+        Supports(Insp, IWUIUISettings2, GUISettings) then
+      begin
+        GTextScale := GUISettings.get_TextScaleFactor;
+        GTextScaleToken := GUISettings.add_TextScaleFactorChanged(
+          TWUITextScaleHandler.Create as IWUITextScaleHandler);
+      end;
+    except
+      // UISettings absent : texte à sa taille
+    end;
+  end;
+  Result := GTextScale;
 end;
 
 procedure WUIDensityChanged(AContainer: TWinControl);
@@ -2986,6 +3319,13 @@ initialization
   // (WinUI.Tabs) sont enregistrés par leur unité
 
 finalization
+  if GUISettings <> nil then
+    try
+      if GTextScaleToken.Value <> 0 then
+        GUISettings.remove_TextScaleFactorChanged(GTextScaleToken);
+    except
+    end;
+  Pointer(GUISettings) := nil; // abandonné : l'apartement WinRT est peut-être déjà fermé
   FreeAndNil(GSymbols);
   FreeAndNil(GGlyphOnly);
   FreeAndNil(GPendingExits);

@@ -97,24 +97,45 @@ type
   // qui portent la closure et l'appel protégé (une exception est affichée au lieu
   // de remonter dans WinUI). AAlive : la closure n'est plus appelée une fois le
   // composant détruit.
-  TWUIProcHandler = class(TInterfacedObject)
+  //
+  // Une closure capture souvent l'élément WinUI qui porte le gestionnaire (ComboBox lu
+  // dans SelectionChanged…) : élément -> gestionnaire -> closure -> élément, un cycle de
+  // références qui n'est jamais libéré. À la mort du témoin (Kill : composant détruit,
+  // dialogue fermé, XAML refait), ses gestionnaires lâchent leur closure : le cycle est
+  // rompu, l'arbre WinUI et les closures sont libérés.
+  TWUIAliveBound = class(TInterfacedObject)
+  protected
+    FAlive: IWUIAlive;
+    /// Témoin mort : closures lâchées (jamais appelées après Kill)
+    procedure DropProcs; virtual; abstract;
+  public
+    constructor Create(const AAlive: IWUIAlive);
+    destructor Destroy; override;
+  end;
+
+  TWUIProcHandler = class(TWUIAliveBound)
   private
     FProc: TProc;
-    FAlive: IWUIAlive;
   protected
     procedure Fire;
+    procedure DropProcs; override;
   public
     constructor Create(const AProc: TProc; const AAlive: IWUIAlive = nil);
   end;
 
-  TWUIProcHandler<T> = class(TInterfacedObject)
+  TWUIProcHandler<T> = class(TWUIAliveBound)
   private
     FProc: TProc<T>;
-    FAlive: IWUIAlive;
   protected
     procedure Fire(const Arg: T);
+    procedure DropProcs; override;
   public
     constructor Create(const AProc: TProc<T>; const AAlive: IWUIAlive = nil);
+  end;
+
+  /// Marque un objet utilisable depuis n'importe quel thread (sans marshaling)
+  IWUIAgileObject = interface(IUnknown)
+  ['{94EA2B94-E9CC-49E0-C0FF-EE64CA8F5B90}']
   end;
 
   /// Appel d'un délégué WinRT : tous ceux de WinUI reçoivent (sender, args) et ne
@@ -132,6 +153,9 @@ type
   ///     procedure(E: IDragEventArgs) begin … end, Alive));
   /// Même comportement que TWUIProcHandler : AAlive, appel venu d'UI Automation
   /// différé (variante sans argument), exception affichée au lieu de remonter dans WinUI.
+  /// NewAgile : même délégué, agile (IAgileObject), pour la DispatcherQueue
+  /// (DispatcherQueueTimer.Tick…), qui refuse un délégué qui ne l'est pas
+  /// (« L'objet doit prendre en charge l'interface IAgileObject »).
   TWUIDelegate = class(TWUIProcHandler, IInterface, IWUIDelegateInvoke)
   private
     FIid: TGUID;
@@ -139,6 +163,8 @@ type
     constructor CreateFor(const AIid: TGUID; const AProc: TProc; const AArgProc: TProc<IInspectable>;
       const AAlive: IWUIAlive);
     class function Query<TDelegate: IInterface>(const AObj: IInterface): TDelegate; static;
+  protected
+    procedure DropProcs; override;
   public
     function QueryInterface(const IID: TGUID; out Obj): HResult; stdcall;
     function Invoke(Sender, Args: Pointer): HResult; stdcall;
@@ -148,17 +174,22 @@ type
     /// Délégué qui appelle AProc avec args converti en TArg (nil si args ne le prend pas en charge)
     class function New<TDelegate: IInterface; TArg: IInterface>(const AProc: TProc<TArg>;
       const AAlive: IWUIAlive = nil): TDelegate; overload; static;
+    /// Délégué agile qui appelle AProc, réservé à la DispatcherQueue, qui l'appelle
+    /// toujours sur son thread :
+    ///   Timer.add_Tick(TWUIDelegate.NewAgile<TypedEventHandler_2__IDispatcherQueueTimer__IInspectable>(P, Alive));
+    /// Pas pour les autres événements : un délégué agile peut être appelé depuis
+    /// n'importe quel thread (fin d'une opération asynchrone…).
+    class function NewAgile<TDelegate: IInterface>(const AProc: TProc;
+      const AAlive: IWUIAlive = nil): TDelegate; static;
   end;
+
+  /// Délégué agile (TWUIDelegate.NewAgile) : la DispatcherQueue l'exige
+  TWUIAgileDelegate = class(TWUIDelegate, IWUIAgileObject);
 
   /// EventHandler<Object> (Opened, Closed, Opening, LayoutUpdated…)
   TWUIEventHandler = class(TWUIProcHandler, EventHandler_1__IInspectable)
   public
     procedure Invoke(sender: IInspectable; args: IInspectable); safecall;
-  end;
-
-  /// Marque un objet utilisable depuis n'importe quel thread (sans marshaling)
-  IWUIAgileObject = interface(IUnknown)
-  ['{94EA2B94-E9CC-49E0-C0FF-EE64CA8F5B90}']
   end;
 
   /// Collection WinRT d'objets (IVector<Object>) écrite en Delphi : données
@@ -411,7 +442,12 @@ procedure WUISetStyleDictionary(const ADict: IResourceDictionary);
 /// <ResourceDictionary> d'une couleur d'accent pour une portée (fiche, panneau…) : ses
 /// sept nuances, les pinceaux Fluent qui en dérivent par thème et ceux de la sélection
 /// du kit (WUISelectionResources). WUI_ACCENT_SYSTEM : l'accent de Windows
-function WUIAccentDictionaryXaml(ARgb: Cardinal): string;
+/// ASkipKeys : pinceaux que le style de la portée définit lui-même (non générés : le
+/// style l'emporte)
+function WUIAccentDictionaryXaml(ARgb: Cardinal; const ASkipKeys: TArray<string> = nil): string;
+/// Pinceaux que le style de l'application définit lui-même : le dictionnaire d'accent,
+/// fusionné après le style, ne les génère pas (sinon il les masquerait). nil : aucun
+procedure WUISetAccentSkipKeys(const AKeys: TArray<string>);
 /// Aller-retour de thème sur un seul élément : il relit ses {ThemeResource} et ceux de
 /// ses descendants (style de portée posé ou retiré)
 procedure WUIBounceTheme(const AElement: IFrameworkElement);
@@ -463,7 +499,33 @@ function WUIResolveWeak(const ARef: IInterface): IInspectable;
 
 /// Attend la fin d'une opération WinRT asynchrone (IAsyncOperation/IAsyncAction)
 /// en pompant les messages. Renvoie True si elle s'est terminée normalement.
-function WUIAwaitAsync(const AOperation: IInspectable): Boolean;
+/// ATimeoutMs : au-delà, l'opération est annulée (IAsyncInfo.Cancel) et False renvoyé.
+/// Bloque l'appelant (les messages continuent d'être traités) : sans attendre, WUIWhenAsync
+function WUIAwaitAsync(const AOperation: IInspectable; ATimeoutMs: Cardinal = INFINITE): Boolean;
+
+type
+  /// Fin d'une opération suivie par WUIWhenAsync : terminée (résultat à lire par
+  /// GetResults), annulée (Cancel), en erreur (IAsyncInfo.ErrorCode), délai dépassé
+  /// (opération annulée)
+  TWUIAsyncStatus = (asCompleted, asCanceled, asError, asTimeout);
+
+  /// Opération suivie par WUIWhenAsync
+  IWUIAsyncWait = interface
+    ['{5E0B7C61-2D4A-4F8E-9B3C-7A1D6E2F4C90}']
+    /// Annule l'opération (IAsyncInfo.Cancel) : ADone reçoit asCanceled. Sans effet si
+    /// elle est finie
+    procedure Cancel;
+    /// ADone a été appelée
+    function Done: Boolean;
+  end;
+
+/// Suit une opération WinRT asynchrone sans bloquer : rend la main tout de suite, ADone
+/// est appelée plus tard, sur le fil de l'interface, une fois l'opération finie, annulée,
+/// en erreur, ou après ATimeoutMs (elle est alors annulée : asTimeout). Le résultat se lit
+/// dans ADone (GetResults de l'opération) quand AStatus = asCompleted. À appeler sur le fil
+/// de l'interface ; ADone ne doit pas toucher une fiche fermée entre-temps
+function WUIWhenAsync(const AOperation: IInspectable; const ADone: TProc<TWUIAsyncStatus>;
+  ATimeoutMs: Cardinal = INFINITE): IWUIAsyncWait;
 
 function WUIWindowHandle(const AWindow: IInspectable): HWND;
 /// AppWindow d'une Window WinUI (IWindow2, porté par l'objet interne en agrégation)
@@ -563,6 +625,7 @@ uses
   Winapi.Foundation,
   Winapi.Microsoft.UI.Xaml.Media,
   WinUI.StyleTokens, // pinceaux Fluent dérivés de l'accent (AccentDictionaryXaml)
+  WinUI.Design,      // rôles de design : valeurs par défaut, pinceaux des surfaces
   WinUI.Xaml.Lang;   // textes EN/FR/DE/JA (n'utilise pas cette unité : pas de référence circulaire)
 
 const
@@ -607,6 +670,7 @@ var
   GIslandsShutdownProcs: TArray<TProc>;   // WUIRegisterIslandsShutdown
   GStyleDict: IResourceDictionary;     // dictionnaire du style actif (WUIStyleBuilder)
   GSelectionDict: IResourceDictionary; // remplacements du kit (WUISelectionResources)
+  GDesignDict: IResourceDictionary;    // rôles de design par défaut (WinUI.Design)
   GThemeRoots: TList<IInterface>;      // racines suivies : références faibles WinRT
   GDeferred: TArray<IInterface>;
   GAppOuter: IApplicationOverrides;
@@ -1123,17 +1187,146 @@ begin
       Result := nil;
 end;
 
-function WUIAwaitAsync(const AOperation: IInspectable): Boolean;
+function WUIAwaitAsync(const AOperation: IInspectable; ATimeoutMs: Cardinal): Boolean;
 var
   Info: IAsyncInfo;
+  Start: UInt64;
 begin
   Info := AOperation as IAsyncInfo;
+  Start := GetTickCount64;
   WUIProcessMessagesUntil(
     function: Boolean
     begin
-      Result := Info.Status <> AsyncStatus.Started;
+      Result := (Info.Status <> AsyncStatus.Started) or
+        ((ATimeoutMs <> INFINITE) and (GetTickCount64 - Start >= ATimeoutMs));
     end);
+  if Info.Status = AsyncStatus.Started then
+    Info.Cancel;   // délai dépassé
   Result := Info.Status = AsyncStatus.Completed;
+end;
+
+{ WUIWhenAsync }
+
+type
+  // Opération suivie : son état est relu par une minuterie du fil de l'interface (une seule
+  // pour toutes les opérations), ce qui vaut pour tous les genres d'opérations
+  // (IAsyncAction, IAsyncOperation<T>, avec progression), dont le gestionnaire Completed
+  // a une interface propre à chaque type de résultat
+  TWUIAsyncWait = class(TInterfacedObject, IWUIAsyncWait)
+  private
+    FInfo: IAsyncInfo;
+    FDone: TProc<TWUIAsyncStatus>;
+    FDeadline: UInt64;   // 0 : sans délai
+    FFinished: Boolean;
+    procedure Finish(AStatus: TWUIAsyncStatus);
+    function Check: Boolean;
+  public
+    procedure Cancel;
+    function Done: Boolean;
+  end;
+
+const
+  ASYNC_POLL_MS = 10;
+
+var
+  GAsyncWaits: TList<IWUIAsyncWait>;
+  GAsyncTimer: UIntPtr;
+
+procedure AsyncTimerProc(Wnd: HWND; Msg: UINT; Id: UIntPtr; Time: DWORD); stdcall;
+begin
+  if GAsyncWaits = nil then
+    Exit;
+  // copie : un ADone peut suivre une nouvelle opération
+  var Items := GAsyncWaits.ToArray;
+  for var W in Items do
+    if TWUIAsyncWait(W).Check then
+      GAsyncWaits.Remove(W);
+  if GAsyncWaits.Count = 0 then
+  begin
+    KillTimer(0, GAsyncTimer);
+    GAsyncTimer := 0;
+  end;
+end;
+
+procedure TWUIAsyncWait.Finish(AStatus: TWUIAsyncStatus);
+begin
+  if FFinished then
+    Exit;
+  FFinished := True;
+  var Proc := FDone;
+  FDone := nil;
+  if Assigned(Proc) then
+    try
+      Proc(AStatus);
+    except
+      on E: Exception do
+        WUIShowException(E);
+    end;
+end;
+
+// True : opération finie, ADone appelée
+function TWUIAsyncWait.Check: Boolean;
+begin
+  if FFinished then
+    Exit(True);
+  try
+    case FInfo.Status of
+      AsyncStatus.Started:
+        if (FDeadline <> 0) and (GetTickCount64 >= FDeadline) then
+        begin
+          FInfo.Cancel;
+          Finish(asTimeout);
+        end;
+      AsyncStatus.Completed:
+        Finish(asCompleted);
+      AsyncStatus.Canceled:
+        Finish(asCanceled);
+    else
+      Finish(asError);
+    end;
+  except
+    Finish(asError);
+  end;
+  Result := FFinished;
+end;
+
+procedure TWUIAsyncWait.Cancel;
+begin
+  if FFinished then
+    Exit;
+  try
+    FInfo.Cancel;
+  except
+    // déjà finie
+  end;
+  // une opération qui ignore l'annulation est tout de même considérée comme annulée
+  Finish(asCanceled);
+end;
+
+function TWUIAsyncWait.Done: Boolean;
+begin
+  Result := FFinished;
+end;
+
+function WUIWhenAsync(const AOperation: IInspectable; const ADone: TProc<TWUIAsyncStatus>;
+  ATimeoutMs: Cardinal): IWUIAsyncWait;
+var
+  W: TWUIAsyncWait;
+begin
+  W := TWUIAsyncWait.Create;
+  Result := W;
+  W.FInfo := AOperation as IAsyncInfo;
+  W.FDone := ADone;
+  if ATimeoutMs <> INFINITE then
+    W.FDeadline := GetTickCount64 + ATimeoutMs;
+  // déjà finie (résultat en cache) : ADone tout de suite, comme un await
+  if W.Check then
+    Exit;
+  if GAsyncWaits = nil then
+    GAsyncWaits := TList<IWUIAsyncWait>.Create;
+  GAsyncWaits.Add(Result);
+  if GAsyncTimer = 0 then
+    GAsyncTimer := SetTimer(0, 0, ASYNC_POLL_MS, @AsyncTimerProc);
 end;
 
 { Bootstrap }
@@ -1547,19 +1740,73 @@ type
   TWUIAlive = class(TInterfacedObject, IWUIAlive)
   private
     FAlive: Boolean;
+    FBound: TDictionary<TWUIAliveBound, Boolean>;   // gestionnaires liés (TWUIAliveBound)
   public
+    destructor Destroy; override;
     function IsAlive: Boolean;
     procedure Kill;
   end;
+
+destructor TWUIAlive.Destroy;
+begin
+  FBound.Free;
+  inherited;
+end;
 
 function TWUIAlive.IsAlive: Boolean;
 begin
   Result := FAlive;
 end;
 
+// Gestionnaires liés : closures lâchées. Références tenues pendant le parcours (lâcher
+// une closure peut libérer d'autres gestionnaires, qui se retirent de la liste).
 procedure TWUIAlive.Kill;
+var
+  Refs: TArray<IInterface>;
+  Objs: TArray<TWUIAliveBound>;
 begin
   FAlive := False;
+  if (FBound = nil) or (FBound.Count = 0) then
+    Exit;
+  Objs := FBound.Keys.ToArray;
+  FBound.Clear;
+  SetLength(Refs, Length(Objs));
+  for var I := 0 to High(Objs) do
+    Refs[I] := Objs[I];
+  for var O in Objs do
+    O.DropProcs;
+end;
+
+{ TWUIAliveBound }
+
+constructor TWUIAliveBound.Create(const AAlive: IWUIAlive);
+var
+  A: TObject;
+begin
+  inherited Create;
+  FAlive := AAlive;
+  if AAlive = nil then
+    Exit;
+  A := AAlive as TObject;
+  if (A is TWUIAlive) and TWUIAlive(A).FAlive then
+  begin
+    if TWUIAlive(A).FBound = nil then
+      TWUIAlive(A).FBound := TDictionary<TWUIAliveBound, Boolean>.Create;
+    TWUIAlive(A).FBound.AddOrSetValue(Self, True);
+  end;
+end;
+
+destructor TWUIAliveBound.Destroy;
+var
+  A: TObject;
+begin
+  if FAlive <> nil then
+  begin
+    A := FAlive as TObject;
+    if (A is TWUIAlive) and (TWUIAlive(A).FBound <> nil) then
+      TWUIAlive(A).FBound.Remove(Self);
+  end;
+  inherited;
 end;
 
 function WUINewAlive: IWUIAlive;
@@ -1676,6 +1923,19 @@ begin
     Exit;
   var Dict := TXamlControlsResources.Create as IResourceDictionary;
   GAppWrapper.Resources.MergedDictionaries.Append(Dict);
+  // rôles de design par défaut (surfaces, textes : valeurs de Fluent), que le style de
+  // l'application, fusionné après, redéfinit
+  GDesignDict := nil;
+  try
+    GDesignDict := WUILoadXaml(WUIDesignDefaultsXaml) as IResourceDictionary;
+    GAppWrapper.Resources.MergedDictionaries.Append(GDesignDict);
+  except
+    on E: Exception do
+    begin
+      GDesignDict := nil;
+      WUIShowException(E);
+    end;
+  end;
   // remplacements du kit (WUISelectionResources) : fusionnés après, ils l'emportent
   GSelectionDict := nil;
   if WUISelectionResources <> '' then
@@ -1741,6 +2001,7 @@ var
   GAppDicts: TList<TWUIAppDict>;
   GAccent: Cardinal = WUI_ACCENT_SYSTEM;
   GAccentDict: IResourceDictionary;
+  GAccentSkip: string;   // '|Clé|Clé|' : pinceaux définis par le style de l'application
   GLiveShades: array[TWUIAccentPart] of TWUIAccentShades;   // nuances que portent les pinceaux créés
   GLiveShadesKnown: Boolean;
   // Thème affiché par au moins une racine (WUITrackContentTheme). Les pinceaux d'un
@@ -1996,7 +2257,7 @@ end;
 // remplacent, et l'aller-retour de thème des racines les fait prendre aux contrôles
 // affichés. Les clés que le kit redéfinit pour la sélection (WUISelectionResources)
 // restent les siennes.
-function AccentDictionaryXaml(const AShades: TWUIAccentShades; AScope: Boolean): string;
+function AccentDictionaryXaml(const AShades: TWUIAccentShades; AScope: Boolean; const ASkip: string): string;
 
   function ThemePart(ADark: Boolean; const AShades: TWUIAccentShades): string;
   var
@@ -2004,7 +2265,7 @@ function AccentDictionaryXaml(const AShades: TWUIAccentShades; AScope: Boolean):
   begin
     SB := TStringBuilder.Create;
     try
-      for var E in StyleTokenTable do
+      for var E in WUIDesignTokens do
       begin
         if E.Kind = 'A' then
         begin
@@ -2016,7 +2277,8 @@ function AccentDictionaryXaml(const AShades: TWUIAccentShades; AScope: Boolean):
             Continue;
           var TintShade := AccentShadeIndex(Parts[0]);
           var FallShade := AccentShadeIndex(Parts[2]);
-          if (TintShade < 0) or (FallShade < 0) or WUISelectionResources.Contains('x:Key="' + E.Key + '"') then
+          if (TintShade < 0) or (FallShade < 0) or WUISelectionResources.Contains('x:Key="' + E.Key + '"') or
+            ASkip.Contains('|' + E.Key + '|') then
             Continue;
           SB.Append('<AcrylicBrush x:Key="').Append(E.Key).Append('" TintColor="')
             .Append(RgbHex(AShades[TintShade])).Append('" FallbackColor="').Append(RgbHex(AShades[FallShade])).Append('"');
@@ -2037,7 +2299,8 @@ function AccentDictionaryXaml(const AShades: TWUIAccentShades; AScope: Boolean):
           Op := E.DarkOpacity;
         end;
         var Shade := AccentShadeIndex(Chain);
-        if (Shade < 0) or WUISelectionResources.Contains('x:Key="' + E.Key + '"') then
+        if (Shade < 0) or WUISelectionResources.Contains('x:Key="' + E.Key + '"') or
+          ASkip.Contains('|' + E.Key + '|') then
           Continue;
         SB.Append('<SolidColorBrush x:Key="').Append(E.Key).Append('" Color="')
           .Append(RgbHex(AShades[Shade])).Append('"');
@@ -2110,7 +2373,7 @@ begin
   if GAccent = WUI_ACCENT_SYSTEM then
     NewDict := nil
   else
-    NewDict := LoadDictionary(AccentDictionaryXaml(WUIAccentShades(GAccent), False));
+    NewDict := LoadDictionary(AccentDictionaryXaml(WUIAccentShades(GAccent), False, GAccentSkip));
   SwapMerged(GAccentDict, NewDict);
   GAccentDict := NewDict;
   // pinceaux du premier niveau déjà créés : repris aux nouvelles nuances ; ceux des
@@ -2171,7 +2434,14 @@ begin
     BounceTheme(AElement);
 end;
 
-function WUIAccentDictionaryXaml(ARgb: Cardinal): string;
+function SkipText(const AKeys: TArray<string>): string;
+begin
+  Result := '';
+  if AKeys <> nil then
+    Result := '|' + string.Join('|', AKeys) + '|';
+end;
+
+function WUIAccentDictionaryXaml(ARgb: Cardinal; const ASkipKeys: TArray<string>): string;
 var
   Shades: TWUIAccentShades;
 begin
@@ -2179,7 +2449,7 @@ begin
     Shades := SystemAccentShades
   else
     Shades := WUIAccentShades(ARgb);
-  Result := WUIResourceDictionaryXaml(AccentDictionaryXaml(Shades, True));
+  Result := WUIResourceDictionaryXaml(AccentDictionaryXaml(Shades, True, SkipText(ASkipKeys)));
 end;
 
 function WUIAppResources: IResourceDictionary;
@@ -2218,6 +2488,8 @@ begin
     // les dictionnaires de l'application, plus loin, l'emportent sur le style
     var Pos: Cardinal := 0;
     if (GSelectionDict <> nil) and Merged.IndexOf(GSelectionDict, Idx) then
+      Pos := Idx + 1
+    else if (GDesignDict <> nil) and Merged.IndexOf(GDesignDict, Idx) then
       Pos := Idx + 1
     else
       for var I := 0 to Integer(Merged.Size) - 1 do
@@ -2274,6 +2546,16 @@ begin
     Exit;
   GAccent := ARgb;
   ApplyAccent;
+end;
+
+procedure WUISetAccentSkipKeys(const AKeys: TArray<string>);
+begin
+  var S := SkipText(AKeys);
+  if S = GAccentSkip then
+    Exit;
+  GAccentSkip := S;
+  if GAccent <> WUI_ACCENT_SYSTEM then
+    ApplyAccent;
 end;
 
 function WUIAccentColor: Cardinal;
@@ -2337,7 +2619,7 @@ begin
   GAccentDict := nil;
   if GAccent <> WUI_ACCENT_SYSTEM then
     try
-      GAccentDict := LoadDictionary(AccentDictionaryXaml(WUIAccentShades(GAccent), False));
+      GAccentDict := LoadDictionary(AccentDictionaryXaml(WUIAccentShades(GAccent), False, GAccentSkip));
       SwapMerged(nil, GAccentDict);
       // pinceaux Fluent créés ensuite, aux nuances de GAccent
       for var P := Low(TWUIAccentPart) to High(TWUIAccentPart) do
@@ -2372,6 +2654,7 @@ begin
     Pointer(GAccentDict) := nil;
     Pointer(GStyleDict) := nil;
     Pointer(GSelectionDict) := nil;
+    Pointer(GDesignDict) := nil;
     if GThemeRoots <> nil then
       for var I := 0 to GThemeRoots.Count - 1 do
         Pointer(GThemeRoots.List[I]) := nil;
@@ -2381,6 +2664,7 @@ begin
     GAccentDict := nil;
     GStyleDict := nil;
     GSelectionDict := nil;
+    GDesignDict := nil;
   end;
   FreeAndNil(GThemeRoots);
   GLiveShadesKnown := False;
@@ -2821,9 +3105,13 @@ end;
 
 constructor TWUIProcHandler.Create(const AProc: TProc; const AAlive: IWUIAlive);
 begin
-  inherited Create;
+  inherited Create(AAlive);
   FProc := AProc;
-  FAlive := AAlive;
+end;
+
+procedure TWUIProcHandler.DropProcs;
+begin
+  FProc := nil;
 end;
 
 // Dans un appel COM entrant : en pratique, une action de UI Automation (Invoke d'un
@@ -2838,8 +3126,14 @@ begin
 end;
 
 procedure TWUIProcHandler.Fire;
+var
+  P: TProc;
 begin
   if (FAlive <> nil) and not FAlive.IsAlive then
+    Exit;
+  // copie locale : la closure reste valide si elle tue le témoin (DropProcs) en cours d'appel
+  P := FProc;
+  if not Assigned(P) then
     Exit;
   // Événement déclenché par UI Automation : exécuté juste après, hors de l'appel,
   // comme le fait WPF (ButtonAutomationPeer). Sinon un gestionnaire bloquant
@@ -2847,11 +3141,11 @@ begin
   // plus à UI Automation (Narrateur compris) tant que la boîte restait ouverte.
   if WUIInIncomingCall then
   begin
-    WUIRunLater(FProc, FAlive);
+    WUIRunLater(P, FAlive);
     Exit;
   end;
   try
-    FProc();
+    P();
   except
     on E: Exception do
       WUIShowException(E);
@@ -2862,9 +3156,13 @@ end;
 
 constructor TWUIProcHandler<T>.Create(const AProc: TProc<T>; const AAlive: IWUIAlive);
 begin
-  inherited Create;
+  inherited Create(AAlive);
   FProc := AProc;
-  FAlive := AAlive;
+end;
+
+procedure TWUIProcHandler<T>.DropProcs;
+begin
+  FProc := nil;
 end;
 
 // Pas de report hors d'un appel entrant de UI Automation (WUIInIncomingCall), à la
@@ -2873,11 +3171,16 @@ end;
 // (Handled, AcceptedOperation, Cancel, GetDeferral) pendant l'événement. Exécuté plus
 // tard, ces écritures ne seraient plus vues par WinUI. Volontairement synchrone.
 procedure TWUIProcHandler<T>.Fire(const Arg: T);
+var
+  P: TProc<T>;
 begin
   if (FAlive <> nil) and not FAlive.IsAlive then
     Exit;
+  P := FProc;
+  if not Assigned(P) then
+    Exit;
   try
-    FProc(Arg);
+    P(Arg);
   except
     on E: Exception do
       WUIShowException(E);
@@ -2903,18 +3206,27 @@ begin
     Result := inherited QueryInterface(IID, Obj);
 end;
 
+procedure TWUIDelegate.DropProcs;
+begin
+  inherited;
+  FArgProc := nil;
+end;
+
 function TWUIDelegate.Invoke(Sender, Args: Pointer): HResult;
+var
+  P: TProc<IInspectable>;
 begin
   Result := S_OK;
-  if not Assigned(FArgProc) then
+  if (FAlive <> nil) and not FAlive.IsAlive then
+    Exit;
+  P := FArgProc;
+  if not Assigned(P) then
   begin
     Fire;
     Exit;
   end;
-  if (FAlive <> nil) and not FAlive.IsAlive then
-    Exit;
   try
-    FArgProc(IInspectable(Args));
+    P(IInspectable(Args));
   except
     on E: Exception do
       WUIShowException(E);
@@ -2930,6 +3242,11 @@ end;
 class function TWUIDelegate.New<TDelegate>(const AProc: TProc; const AAlive: IWUIAlive): TDelegate;
 begin
   Result := Query<TDelegate>(TWUIDelegate.CreateFor(GetTypeData(TypeInfo(TDelegate))^.Guid, AProc, nil, AAlive));
+end;
+
+class function TWUIDelegate.NewAgile<TDelegate>(const AProc: TProc; const AAlive: IWUIAlive): TDelegate;
+begin
+  Result := Query<TDelegate>(TWUIAgileDelegate.CreateFor(GetTypeData(TypeInfo(TDelegate))^.Guid, AProc, nil, AAlive));
 end;
 
 class function TWUIDelegate.New<TDelegate, TArg>(const AProc: TProc<TArg>; const AAlive: IWUIAlive): TDelegate;
@@ -3048,5 +3365,13 @@ initialization
 finalization
   GIslandsShutdownProcs := nil;
   GAppDicts.Free;
+  if GAsyncTimer <> 0 then
+    KillTimer(0, GAsyncTimer);
+  // fin de processus : les opérations encore suivies ne sont pas relâchées (WinRT peut
+  // être déchargé)
+  if GAsyncWaits <> nil then
+    for var I := 0 to GAsyncWaits.Count - 1 do
+      Pointer(GAsyncWaits.List[I]) := nil;
+  FreeAndNil(GAsyncWaits);
 
 end.

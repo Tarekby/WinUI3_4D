@@ -3,7 +3,12 @@
 // Démo de TWUIStyleManager (WinUI.StyleManager), comme TStyleManager en VCL et FMX :
 // - à gauche, le style de l'application (Fluent, Slate, Sand, puis les fichiers du
 //   dossier Styles : Nord, Forêt, Lavande, Corail, Graphite, Abysse, Sakura, Ambre,
-//   Ocean, Rose), le thème, et un bouton pour charger un autre .xaml ;
+//   Ocean, Rose, et les skins de WinUI Skin Designer : Aqua, Brutal, Candy, Classic,
+//   Corporate, Flat, Forest, Mini, Neon, Outline, Paper, Pill, Sunset, Terminal), le
+//   thème, et un bouton pour charger un autre .xaml. Une skin change aussi les tailles
+//   et les modèles des contrôles : ici, fenêtre ouverte, seules ses couleurs suivent
+//   (tailles et modèles sont lus à la création des contrôles ; la Gallery, elle, les
+//   recrée) ;
 // - au centre, des contrôles WinUI natifs : ils changent de couleurs fenêtre ouverte,
 //   sans être recréés (survol, appui et focus restent ceux de WinUI) ;
 // - à droite, le générateur : quelques graines (accent, teinte des neutres et son

@@ -55,6 +55,7 @@ type
     function IsDateStored: Boolean;
   protected
     function XamlTag: string; override;
+    function GrowsWithText: Boolean; override;
     procedure WriteXamlAttributes(SB: TStringBuilder); override;
     procedure PeerCreated; override;
     procedure SavePeerState; override;
@@ -105,6 +106,7 @@ type
   protected
     procedure DefineProperties(Filer: TFiler); override;
     function XamlTag: string; override;
+    function GrowsWithText: Boolean; override;
     procedure WriteXamlAttributes(SB: TStringBuilder); override;
     procedure PeerCreated; override;
     procedure SavePeerState; override;
@@ -140,6 +142,7 @@ type
     procedure WriteXamlAttributes(SB: TStringBuilder); override;
     procedure WriteXamlContent(SB: TStringBuilder); override;
     procedure CaptionChanged; override;
+    function GrowsWithText: Boolean; override;
   public
     constructor Create(AOwner: TComponent); override;
   published
@@ -489,6 +492,11 @@ begin
   SetBounds(0, 0, 296, 32);
 end;
 
+function TWUIDateSpinner.GrowsWithText: Boolean;
+begin
+  Result := True;
+end;
+
 function TWUIDateSpinner.XamlTag: string;
 begin
   Result := 'DatePicker';
@@ -685,6 +693,11 @@ begin
   SetBounds(0, 0, 240, 32);
 end;
 
+function TWUITimePicker.GrowsWithText: Boolean;
+begin
+  Result := True;
+end;
+
 function TWUITimePicker.XamlTag: string;
 begin
   Result := 'TimePicker';
@@ -871,6 +884,11 @@ begin
 end;
 
 { TWUICustomGlyphButton }
+
+function TWUICustomGlyphButton.GrowsWithText: Boolean;
+begin
+  Result := True;
+end;
 
 constructor TWUICustomGlyphButton.Create(AOwner: TComponent);
 begin

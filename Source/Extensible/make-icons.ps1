@@ -14,6 +14,10 @@ $icons = [ordered]@{
   'TWUICOMBOBOXEX' = 'ex'
   'TWUIDATERANGEPICKER' = 'range'
   'TWUIDATAGRID' = 'grid'
+  'TWUIPROGRESSSTEPS' = 'steps'
+  'TWUICODEBOX' = 'code'
+  'TWUIPASSWORDSTRENGTH' = 'password'
+  'TWUIHOLDBUTTON' = 'hold'
 }
 
 function New-Icon([string]$name, [string]$kind, [int]$size) {
@@ -32,7 +36,7 @@ function New-Icon([string]$name, [string]$kind, [int]$size) {
   $s = $size
   # détails (flèche, croix) d'un trait plus fin : lisibles en 16 et 24 px
   $thin = New-Object System.Drawing.Pen ([System.Drawing.Color]::White), ([Math]::Max(1, $size / 18))
-  if ($kind -notin 'range', 'grid') {
+  if ($kind -notin 'range', 'grid', 'steps', 'code', 'password', 'hold') {
     # zone du ComboBox et sa flèche
     $g.DrawRectangle($pen, $s*0.1, $s*0.33, $s*0.8, $s*0.34)
     $g.DrawLine($thin, $s*0.66, $s*0.45, $s*0.73, $s*0.55); $g.DrawLine($thin, $s*0.73, $s*0.55, $s*0.8, $s*0.45)
@@ -69,6 +73,31 @@ function New-Icon([string]$name, [string]$kind, [int]$size) {
       $g.DrawRectangle($pen, $s*0.15, $s*0.2, $s*0.7, $s*0.62)
       $g.FillRectangle($white, $s*0.15, $s*0.2, $s*0.7, $s*0.14)
       $g.FillRectangle($white, $s*0.27, $s*0.5, $s*0.46, $s*0.14)
+    }
+    'steps' {
+      # deux étapes franchies (pleines), une à venir (cercle), reliées par un trait
+      $d = $s*0.2; $y = $s*0.4
+      $g.DrawLine($thin, $s*0.2, $s*0.5, $s*0.8, $s*0.5)
+      $g.FillEllipse($white, $s*0.1, $y, $d, $d); $g.FillEllipse($white, $s*0.4, $y, $d, $d)
+      $g.FillEllipse((New-Object System.Drawing.SolidBrush $accent), $s*0.7, $y, $d, $d)
+      $g.DrawEllipse($thin, $s*0.7, $y, $d, $d)
+    }
+    'code' {
+      # trois cases de code, la première remplie
+      foreach ($i in 0..2) { $g.DrawRectangle($thin, $s*(0.1 + $i*0.28), $s*0.32, $s*0.22, $s*0.36) }
+      $g.FillEllipse($white, $s*0.16, $s*0.45, $s*0.1, $s*0.1)
+    }
+    'password' {
+      # champ masqué puis jauge de force
+      $g.DrawRectangle($thin, $s*0.1, $s*0.22, $s*0.8, $s*0.3)
+      foreach ($i in 0..2) { $g.FillEllipse($white, $s*(0.2 + $i*0.16), $s*0.32, $s*0.1, $s*0.1) }
+      $g.FillRectangle($white, $s*0.1, $s*0.66, $s*0.5, $s*0.1)
+      $g.DrawLine($thin, $s*0.64, $s*0.71, $s*0.9, $s*0.71)
+    }
+    'hold' {
+      # bouton à moitié rempli
+      $g.DrawRectangle($pen, $s*0.1, $s*0.3, $s*0.8, $s*0.4)
+      $g.FillRectangle($white, $s*0.1, $s*0.3, $s*0.45, $s*0.4)
     }
   }
   $g.Dispose()

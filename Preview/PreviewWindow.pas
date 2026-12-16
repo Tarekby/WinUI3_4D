@@ -165,13 +165,14 @@ type
     procedure SyncHost;
     function Find(const AName: string): IInspectable;
     procedure BuildUI;
-    procedure ShowError(const ATitle, AMessage: string);
     procedure HideError;
     procedure ApplyTheme(AIndex: Integer);
     procedure ApplyWidth(AIndex: Integer);
     procedure OpenDialog;
     procedure CheckFile;
   public
+    /// Message d'erreur dans la barre d'information (masqué au prochain rendu réussi)
+    procedure ShowError(const ATitle, AMessage: string);
     constructor Create(const AFile: string; AEmbedHost: HWND = 0);
     /// Toutes les 300 ms (PreviewIpc) : fichier modifié, fenêtre hôte, dictionnaires
     procedure Tick;

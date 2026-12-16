@@ -148,6 +148,7 @@
             <FormType>dfm</FormType>
             <DesignClass>TWinUIDialog</DesignClass>
         </DCCReference>
+        <DCCReference Include="GallerySkins.pas"/>
         <BuildConfiguration Include="Base">
             <Key>Base</Key>
         </BuildConfiguration>

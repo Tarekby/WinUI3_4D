@@ -86,6 +86,7 @@ type
     FWindowMode: TWUIWindowMode;
     FCompactSize: TWUICompactSize;
     FOnWindowModeChange: TNotifyEvent;
+    FRememberPlacement: Boolean;
     FAlive: IWUIAlive;   // témoin des gestionnaires WinUI (WinUI.Controls)
     function Alive: IWUIAlive;
     procedure SetWinUIStyleName(const Value: string);
@@ -96,7 +97,9 @@ type
     procedure SetWindowMode(const Value: TWUIWindowMode);
     procedure SetCompactSize(const Value: TWUICompactSize);
     function GetAppWindow: TWUIAppWindow;
+    function RestorePlacement: Boolean;
     procedure RestoreModalOwners;
+    procedure ReleaseExtendedTitleBar;
     procedure HandleEnterKey(const E: Input_IKeyRoutedEventArgs);
     procedure CMVisibleChanged(var Message: TMessage); message CM_VISIBLECHANGED;
     procedure CMTextChanged(var Message: TMessage); message CM_TEXTCHANGED;
@@ -162,6 +165,10 @@ type
     /// TitleBar, Move, Resize, présentateurs (WinUI.Windowing)
     property AppWindow: TWUIAppWindow read GetAppWindow;
   published
+    /// Position, taille et état (agrandie) retrouvés à la prochaine ouverture : enregistrés à
+    /// la fermeture, sous le nom de la fiche (WUIRememberWindowPlacement), et ramenés sur
+    /// un écran présent. Remplace alors Position et WindowState
+    property RememberPlacement: Boolean read FRememberPlacement write FRememberPlacement default False;
     /// Toujours au premier plan (natif : OverlappedPresenter.IsAlwaysOnTop) ;
     /// FormStyle = fsStayOnTop fait de même à l'ouverture
     property AlwaysOnTop: Boolean read FAlwaysOnTop write SetAlwaysOnTop default False;
@@ -371,6 +378,8 @@ function WUIButtonsDlg(const Msg: string; DlgType: TMsgDlgType; const Captions: 
   const Results: TArray<Integer>): Integer; overload;
 function WUIButtonsDlg(const Msg: string; DlgType: TMsgDlgType; const Captions: TArray<string>;
   const Results: TArray<Integer>; const ATitle: string): Integer; overload;
+/// Un ContentDialog ouvert empêche d'en afficher un autre (voir WinUI.Dialogs.WUIDialogBusy)
+function WUIDialogBusy(AWnd: HWND = 0): Boolean;
 
 const
   /// Valeur XAML de RequestedTheme
@@ -1347,6 +1356,11 @@ begin
   Result := WinUI.Dialogs.WUIButtonsDlg(Msg, DlgType, Captions, Results, ATitle);
 end;
 
+function WUIDialogBusy(AWnd: HWND): Boolean;
+begin
+  Result := WinUI.Dialogs.WUIDialogBusy(AWnd);
+end;
+
 // EnumThreadWindows (ShowModal) : désactive une fenêtre visible et active du thread
 function DisableThreadWindow(Wnd: HWND; Param: LPARAM): BOOL; stdcall;
 var
@@ -2175,8 +2189,10 @@ begin
   SizeWindow(False);
   DoLayout;
   FWindow.Activate;
-  // Le premier Activate applique la taille par défaut de WinUI : on réapplique la nôtre
-  SizeWindow;
+  // Le premier Activate applique la taille par défaut de WinUI : on réapplique la nôtre,
+  // ou la place enregistrée de la fenêtre
+  if not RestorePlacement then
+    SizeWindow;
   // présentateur natif : toujours au premier plan, boutons, plein écran, incrustation
   ApplyPresenter;
   DoShow;
@@ -2253,6 +2269,23 @@ begin
     WUISetWindowMode(WUIAppWindowOf(FWindowInner, FWindow), wmCompactOverlay, FCompactSize);
 end;
 
+// Place enregistrée (RememberPlacement), et suivi jusqu'à la fermeture. False : rien
+// d'enregistré, la fiche prend sa taille et sa position de conception
+function TWinUIForm.RestorePlacement: Boolean;
+begin
+  Result := False;
+  if not FRememberPlacement or (FWindow = nil) then
+    Exit;
+  try
+    var Key := Name;
+    if Key = '' then
+      Key := ClassName;
+    Result := WUIRememberWindowPlacement(WUIAppWindowOf(FWindowInner, FWindow), Key);
+  except
+    // Windows App SDK sans AppWindow : taille de conception
+  end;
+end;
+
 function TWinUIForm.GetAppWindow: TWUIAppWindow;
 begin
   if FWindow = nil then
@@ -2319,6 +2352,30 @@ begin
 
   if AMaximiser and (WindowState = wsMaximized) then
     Winapi.Windows.ShowWindow(FHandleWnd, SW_MAXIMIZE);
+end;
+
+// Bogue du Windows App SDK (microsoft-ui-xaml #12210) : une fenêtre au contenu étendu
+// sous la barre de titre (TWUITitleBar) ne libère jamais sa barre de titre native
+// (AppWindowTitleBar : périphérique DirectComposition, une trentaine de handles,
+// 0,5 à 3 Mo) une fois fermée. La barre rendue à son état par défaut avant la
+// destruction est libérée ; la fenêtre est d'abord cachée (sinon le retour à la barre
+// système se voit, et WinUI échoue à la fermeture qui suit)
+procedure TWinUIForm.ReleaseExtendedTitleBar;
+begin
+  if FWindow = nil then
+    Exit;
+  try
+    if not FWindow.ExtendsContentIntoTitleBar then
+      Exit;
+    var AW := WUIAppWindowOf(FWindowInner, FWindow);
+    if AW = nil then
+      Exit;
+    AW.Hide;
+    FWindow.ExtendsContentIntoTitleBar := False;
+    AW.TitleBar.ResetToDefault;
+  except
+    // fenêtre déjà détruite : rien à rendre
+  end;
 end;
 
 procedure TWinUIForm.CloseWinUIWindow;
@@ -2405,6 +2462,7 @@ begin
       SetForegroundWindow(FModalOwner);
   end;
   ReleaseTextSelection(FRoot);
+  ReleaseExtendedTitleBar;
   GLiveForms.Remove(Self);
   StopActionTimerIfIdle;
 
@@ -3105,9 +3163,9 @@ var
       FE.put_VerticalAlignment(Winapi.Microsoft.CommonTypes.VerticalAlignment.Top);
       FE.Height := Max(0, R.Height);
     end;
-    // hauteur décidée par WinUI (Expander qui se replie…)
-    if C.LiveAutoHeight and not StretchV then
-      FE.Height := NaN;
+    // hauteur décidée par WinUI (Expander qui se replie, texte agrandi dans Windows…)
+    if not StretchV then
+      C.ApplyLiveHeight(FE, R.Height);
     FE.Margin := M;
     if C is TWUICustomContainer then
       WUILayoutChildren(TWUICustomContainer(C),
@@ -3143,7 +3201,7 @@ var
       begin
         D := C.DesignRect;
         // hauteur réelle d'un contrôle à hauteur automatique : les suivants se décalent
-        if C.LiveAutoHeight and (AAlign in [alTop, alBottom]) and (C.Element <> nil) and
+        if C.LiveGrows and (AAlign in [alTop, alBottom]) and (C.Element <> nil) and
           (C.Element.ActualHeight > 0) then
           D.Height := C.Element.ActualHeight;
         // AlignWithMargins : marges VCL (pixels de conception) converties en DIP

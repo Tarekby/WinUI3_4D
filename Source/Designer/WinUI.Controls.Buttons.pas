@@ -57,13 +57,14 @@ type
     function XamlTag: string; override;
     function ColorKeysTag: string; override;
     function ExtraResourcesXaml: string; override;
+    function GrowsWithText: Boolean; override;
     procedure SetAnimatedIcon(const Value: TWUIAnimatedVisual);
     procedure SetGlyph(const Value: string);
     /// Contenu icône (AnimatedIcon ou Glyph) + texte, plutôt que le seul texte
     function HasIcon: Boolean;
     function ContentXaml(Standalone: Boolean): string;
     /// AutomationProperties.Name du contenu icône (repli si Caption et Hint sont vides)
-    function AccessibleName: string;
+    function IconAccessibleName: string;
     procedure WriteXamlAttributes(SB: TStringBuilder); override;
     procedure WriteXamlContent(SB: TStringBuilder); override;
     procedure PeerCreated; override;
@@ -238,6 +239,11 @@ end;
 
 // AccentButtonStyle lit AccentButtonBackground… et non ButtonBackground… : couleurs
 // posées sur les clés de l'accent (Accent sans StyleKey, ou StyleKey = AccentButtonStyle)
+function TWUIButton.GrowsWithText: Boolean;
+begin
+  Result := True;
+end;
+
 function TWUIButton.ColorKeysTag: string;
 begin
   Result := inherited ColorKeysTag;
@@ -286,10 +292,12 @@ end;
 procedure TWUIButton.WriteXamlAttributes(SB: TStringBuilder);
 begin
   if not HasIcon then
-    Attr(SB, 'Content', Caption)
+    Attr(SB, 'Content', WUICaptionText(Caption))
   else
     // Caption ; icône seule : l'infobulle, sinon le nom de l'icône ou du composant
-    Attr(SB, 'AutomationProperties.Name', AccessibleName);
+    Attr(SB, 'AutomationProperties.Name', IconAccessibleName);
+  if WUICaptionAccessKey(Caption) <> '' then
+    Attr(SB, 'AccessKey', WUICaptionAccessKey(Caption));
   Attr(SB, 'HorizontalContentAlignment', 'Center');
   // icône seule agrandie : sans la marge native (11,5,11,6) elle ne tiendrait pas dans
   // un bouton de barre de titre (32 de haut) ; le contenu reste centré
@@ -363,7 +371,7 @@ begin
     IntToHex(Ord(AnimatedVisualGlyphs[FAnimatedIcon]), 4) + ';"/></AnimatedIcon.FallbackIconSource>' +
     '</AnimatedIcon>';
   if Caption <> '' then
-    Result := Result + '<TextBlock VerticalAlignment="Center" Text="' + WUIXamlText(Caption) + '"/>';
+    Result := Result + '<TextBlock VerticalAlignment="Center" Text="' + WUIXamlText(WUICaptionText(Caption)) + '"/>';
   Result := Result + '</StackPanel>';
 end;
 
@@ -374,9 +382,11 @@ end;
 
 // Nom accessible du contenu icône : Caption, sinon l'infobulle, sinon le nom de
 // l'icône (animée, ou symbole / glyphe nommé), sinon le nom du composant
-function TWUIButton.AccessibleName: string;
+function TWUIButton.IconAccessibleName: string;
 begin
-  Result := Caption;
+  Result := AccessibleName;
+  if Result = '' then
+    Result := WUICaptionText(Caption);
   if Result = '' then
     Result := GetShortHint(Hint);
   if Result = '' then
@@ -396,16 +406,18 @@ var
 begin
   if not HasIcon then
   begin
-    (Peer as IContentControl).Content := WUIBoxString(Caption);
-    // plus d'icône : nom accessible natif (le texte du contenu)
+    (Peer as IContentControl).Content := WUIBoxString(WUICaptionText(Caption));
+    // plus d'icône : nom accessible natif (le texte du contenu), sauf AccessibleName
     (Peer as IDependencyObject).ClearValue(TAutomation_AutomationProperties.NameProperty);
+    ApplyAccessibleName;
   end
   else
   begin
     (Peer as IContentControl).Content := WUILoadXaml(ContentXaml(True));
     TAutomation_AutomationProperties.SetName(Peer as IDependencyObject,
-      TWindowsString(AccessibleName()));
+      TWindowsString(IconAccessibleName()));
   end;
+  (Peer as IUIElement).AccessKey := TWindowsString(WUICaptionAccessKey(Caption));
   // icône seule agrandie : sans marge (voir WriteXamlAttributes) ; sinon marge native
   if HasIcon and (Caption = '') and (FGlyphSize > 16) then
   begin
@@ -423,7 +435,7 @@ begin
   inherited;
   if IsLive and HasIcon and (Caption = '') then
     TAutomation_AutomationProperties.SetName(Peer as IDependencyObject,
-      TWindowsString(AccessibleName()));
+      TWindowsString(IconAccessibleName()));
 end;
 
 procedure TWUIButton.SetAnimatedIcon(const Value: TWUIAnimatedVisual);
@@ -495,7 +507,7 @@ begin
   end;
   if not HasIcon then
   begin
-    PaintText(C, R, Caption, Color, 14, False, DT_CENTER or DT_VCENTER or DT_SINGLELINE);
+    PaintText(C, R, WUICaptionText(Caption), Color, 14, False, DT_CENTER or DT_VCENTER or DT_SINGLELINE);
     Exit;
   end;
   if FAnimatedIcon <> avNone then
@@ -507,11 +519,11 @@ begin
   C.Font.Height := -Sc(14);
   W := Sc(FGlyphSize);
   if Caption <> '' then
-    Inc(W, Sc(8) + C.TextWidth(Caption));
+    Inc(W, Sc(8) + C.TextWidth(WUICaptionText(Caption)));
   TR := Rect((R.Left + R.Right - W) div 2, R.Top, (R.Left + R.Right + W) div 2, R.Bottom);
   PaintGlyph(C, Rect(TR.Left, TR.Top, TR.Left + Sc(FGlyphSize), TR.Bottom), G, Color, FGlyphSize);
   if Caption <> '' then
-    PaintText(C, Rect(TR.Left + Sc(FGlyphSize + 8), TR.Top, TR.Right + Sc(4), TR.Bottom), Caption, Color, 14);
+    PaintText(C, Rect(TR.Left + Sc(FGlyphSize + 8), TR.Top, TR.Right + Sc(4), TR.Bottom), WUICaptionText(Caption), Color, 14);
 end;
 
 procedure TWUICustomToggle.PeerCreated;
@@ -573,7 +585,8 @@ end;
 
 procedure TWUICustomToggle.CaptionChanged;
 begin
-  (Peer as IContentControl).Content := WUIBoxString(Caption);
+  (Peer as IContentControl).Content := WUIBoxString(WUICaptionText(Caption));
+  (Peer as IUIElement).AccessKey := TWindowsString(WUICaptionAccessKey(Caption));
 end;
 
 constructor TWUICheckBox.Create(AOwner: TComponent);
@@ -590,7 +603,9 @@ end;
 
 procedure TWUICheckBox.WriteXamlAttributes(SB: TStringBuilder);
 begin
-  Attr(SB, 'Content', Caption);
+  Attr(SB, 'Content', WUICaptionText(Caption));
+  if WUICaptionAccessKey(Caption) <> '' then
+    Attr(SB, 'AccessKey', WUICaptionAccessKey(Caption));
   AttrBool(SB, 'IsChecked', FChecked);
   if FAllowGrayed then
     AttrBool(SB, 'IsThreeState', True);
@@ -685,7 +700,7 @@ begin
   else
     PaintBox(C, B, clFluentFillAlt, clFluentStrokeStr);
   R.Left := B.Right + Sc(8);
-  PaintText(C, R, Caption, clFluentText);
+  PaintText(C, R, WUICaptionText(Caption), clFluentText);
 end;
 
 constructor TWUIRadioButton.Create(AOwner: TComponent);
@@ -714,7 +729,9 @@ end;
 
 procedure TWUIRadioButton.WriteXamlAttributes(SB: TStringBuilder);
 begin
-  Attr(SB, 'Content', Caption);
+  Attr(SB, 'Content', WUICaptionText(Caption));
+  if WUICaptionAccessKey(Caption) <> '' then
+    Attr(SB, 'AccessKey', WUICaptionAccessKey(Caption));
   AttrBool(SB, 'IsChecked', FChecked);
   if FGroupName <> '' then
     Attr(SB, 'GroupName', FGroupName);
@@ -736,7 +753,7 @@ begin
     C.Ellipse(B);
   end;
   R.Left := R.Left + Sc(28);
-  PaintText(C, R, Caption, clFluentText);
+  PaintText(C, R, WUICaptionText(Caption), clFluentText);
 end;
 
 constructor TWUIToggleSwitch.Create(AOwner: TComponent);

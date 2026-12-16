@@ -66,6 +66,7 @@ type
   private
     FTitle: string;
     FContent: string;
+    FContentXaml: string;
     FPrimaryButtonText: string;
     FSecondaryButtonText: string;
     FCloseButtonText: string;
@@ -79,6 +80,7 @@ type
     FOnCloseButtonClick: TWUIDialogButtonEvent;
     FOnShow: TNotifyEvent;
     FOnClose: TNotifyEvent;
+    FOnPrepare: TNotifyEvent;
     FAlive: IWUIAlive;   // témoin des gestionnaires du dialogue et d'Execute (libération pendant l'affichage)
     procedure SetPrimaryButtonEnabled(const Value: Boolean);
     procedure SetSecondaryButtonEnabled(const Value: Boolean);
@@ -99,6 +101,13 @@ type
     procedure Hide;
     /// ContentDialog affiché (nil en dehors d'Execute)
     property Dialog: IInspectable read FDialog;
+    /// Contenu en XAML (un élément racine, espaces de noms WinUI et x: déjà déclarés),
+    /// à la place de Content : formulaire, éditeur… Ses éléments nommés se trouvent par
+    /// (Dialog as IFrameworkElement).FindName, dès OnPrepare
+    property ContentXaml: string read FContentXaml write FContentXaml;
+    /// Dialogue créé, pas encore affiché : Dialog disponible pour brancher les
+    /// gestionnaires du contenu (ContentXaml) ou le remplir
+    property OnPrepare: TNotifyEvent read FOnPrepare write FOnPrepare;
   published
     property CloseButtonText: string read FCloseButtonText write FCloseButtonText;
     /// Texte du dialogue (plusieurs lignes possibles)
@@ -145,6 +154,11 @@ function WUISuspendStackedDialog(AWnd: HWND): IWUIStackedDialog;
 /// La fenêtre AWnd se ferme : ses dialogues ouverts (ou effacés) se ferment avant la
 /// destruction de son contenu XAML (un ContentDialog ouvert à ce moment fait échouer WinUI)
 procedure WUIAbortStackedDialogs(AWnd: HWND);
+/// Un ContentDialog ouvert (RunContentDialog, TWUIContentDialog…) empêche d'en afficher un
+/// autre sur la fenêtre AWnd, ou sur n'importe quelle fenêtre si AWnd = 0 (WinUI n'en
+/// affiche qu'un à la fois). Une boîte TWinUIDialog seule ne compte pas : elle s'efface le
+/// temps du suivant. Pour ignorer une commande qui en ouvrirait un (raccourci, UI Automation)
+function WUIDialogBusy(AWnd: HWND = 0): Boolean;
 
 var
   // Libellés des boutons et titres de MessageDlg / InputQuery : ceux de la VCL
@@ -252,6 +266,7 @@ begin
     if L[I].StackedDialogWnd = AWnd then
       L[I].AbortStackedDialog;
 end;
+
 
 procedure WUIRegisterDialogHostProvider(AProvider: TWUIDialogHostProvider);
 begin
@@ -447,6 +462,14 @@ begin
     begin
       Result := (FInfo.Status <> AsyncStatus.Started) or (GetTickCount64 - T0 > 2000);
     end);
+end;
+
+function WUIDialogBusy(AWnd: HWND): Boolean;
+begin
+  for var D in GStacked do
+    if ((AWnd = 0) or (D.StackedDialogWnd = AWnd)) and ((D as TObject) is TRunningDialog) then
+      Exit(True);
+  Result := False;
 end;
 
 // Affiche un ContentDialog sur la fenêtre et attend sa fermeture (boucle imbriquée)
@@ -967,7 +990,9 @@ begin
   if (FPrimaryButtonText = '') and (FSecondaryButtonText = '') and (Close = '') then
     Close := WUIDialogButtonCaptions[TMsgDlgBtn.mbClose];
   Body := '';
-  if FContent <> '' then
+  if FContentXaml <> '' then
+    Body := FContentXaml
+  else if FContent <> '' then
     Body := '<TextBlock TextWrapping="Wrap" IsTextSelectionEnabled="True" Text="' +
       WUIXamlText(FContent) + '"/>';
   Result := DialogXaml(FTitle, FPrimaryButtonText, FSecondaryButtonText, Close,
@@ -1030,6 +1055,8 @@ begin
           CD.add_PrimaryButtonClick(TContentDialogClick.Create(Self, dbPrimary, Alive));
           CD.add_SecondaryButtonClick(TContentDialogClick.Create(Self, dbSecondary, Alive));
           CD.add_CloseButtonClick(TContentDialogClick.Create(Self, dbClose, Alive));
+          if Assigned(FOnPrepare) then
+            FOnPrepare(Self);
           CD.add_Opened(TContentDialogOpened.Create(
             procedure
             begin

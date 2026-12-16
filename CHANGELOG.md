@@ -3,6 +3,52 @@
 All notable changes to WinUI for Delphi. Version numbers follow [semantic versioning](https://semver.org):
 from 1.0 on, a breaking change only comes with a new major version.
 
+## 1.1.0
+
+### Components
+
+- **ProgressSteps, CodeBox, PasswordStrength, HoldButton** (`WinUI.Ext.ExtraControls`, `<wui:ProgressSteps>`, `<wui:CodeBox>`, `<wui:PasswordStrength>`, `<wui:HoldButton>`), built from native controls: steps of a process (`Steps`, `CurrentStep`, `HasError`, click back to a finished step), one-time code with one box per character (`CodeLength`, `GroupSize`, `Digits`, `OnComplete`), password with a strength meter (`Score` 0 to 4), button held down `HoldTime` ms to confirm (`OnConfirm`). Sample: `Samples\Extensible\SignupDemo`.
+
+### DataGrid
+
+- **Multi-level grouping**: `GroupField` takes several fields, `'Status;City:D'` (same syntax as `SortOrder`); each level folds on its own. `AddGroupLevel`, `RemoveGroupLevel`, `GroupLevelOf`.
+- **Row details**: `RowDetails` adds an expand chevron to each row; the detail shows `DetailFields`, or the XAML returned by `OnGetDetail`. `DetailSingle` keeps one row expanded at a time; `ExpandAllDetails`, `CollapseAllDetails` (also in the column menu), `OnDetailToggled`.
+- **Two-level headers**: `Column.Band`, or `Bands` (`'Title=Field;Field|…'`) for automatic columns, puts a common title above neighboring columns. Bands follow resizing, moving and frozen columns.
+- **Check boxes**: `CheckBoxes` shows the native selection check boxes of the list; `ClearSelection`, `RowBookmark`.
+- A `*` column no longer shrinks below 100 px: under the sum of the minimum widths, the grid scrolls horizontally instead of cutting the columns.
+- New XAML attributes of `<wui:DataGrid>`: `CheckBoxes`, `RowDetails`, `DetailFields`, `DetailSingle`, `Bands`, and an 8th column part for the band.
+- **Extension points** for components built on the grid (`protected virtual`): extra record filter (`HasExtraFilter`, `AcceptRecord`), column menu (`ShowFilterMenu`), extra header rows (`WriteHeaderExtras`, `HeaderExtrasAttached`), cells filled (`CellsFilled`), cell styles and data bars (`HasCellStyles`, `HasCellBars`, `GetCellStyle`), row details (`GetDetailXaml`), paste, selection and layout changes. LiveBindings for a component that contains a grid: `WUIGridColumnManager` and `WUIGridBindEditor` (`WinUI.Ext.DataGridBind`).
+
+### Composition and design
+
+- **Composition layer** (`WinUI.Composition`): the Visual of any element, animated by the compositor on its own thread. Expression animations (`WUIExpression`, property sets), key frames (`WUIKeyFrames`, `WUISpin`, `WUIPulse`), springs (`WUIAddSpringHover`), a pointer light (`WUIAddPointerLight`), depth and parallax (`WUIAddPointerFollow`, `WUIAddScrollParallax`), Direct2D effects described in Delphi (`WUIAddBackdropBlur`), drop shadows (`WUIAddShadowLift`) and inertia (`WUIAddInertiaPan`, `InteractionTracker`). Reduced animations follow the Windows setting. Sample: `Samples\Designer\CompositionDemo`.
+- **Design roles** (`WinUI.Design`): named surfaces (`TWUIPanel.Surface`: Page, Section, Card, Inset, Hero, Tile, Badge; `WUISurface*` styles in XAML), text roles (`WUIText*`) and a motion level (`WUIMotion`: Calm, Lively, None) that a style defines. A style that defines no role changes nothing.
+
+### Samples
+
+- **Gallery**: fourteen skins, switched while the application runs (Settings, or `/skin=Name`); the data grid page shows two-level headers, grouping on two levels and row details; the settings item is labeled *Settings* whatever the Windows language.
+- **StyleDemo**: more than twenty styles.
+- **SignupDemo** (`Samples\Extensible`) and **CompositionDemo** (`Samples\Designer`): new.
+
+### XAML and extensions
+
+- **Preview plug-ins** (`WinUI.Xaml.Plugins`): a `*XamlPlugin.dll` next to `XamlPreview.exe` adds the tags of an extension package to the IDE preview.
+- **Designer components in XAML** (`WinUI.Ext.XamlControl`): a component made for the designer can be hosted in its own XAML tag, its attributes read through RTTI.
+- `XamlUnregisterKitTag`, `XamlUnregisterKitSnippet`, `XamlUnregisterKitObject`: an extension in its own package or DLL removes what it registered in its `finalization` section.
+- `TWUIContentDialog`: `ContentXaml` and `OnPrepare` for a dialog with custom content; `WUIDialogBusy` tells whether a `ContentDialog` is already open.
+
+### Accessibility
+
+- **Windows text size** (Accessibility > Text size, up to 225%): one-line controls (buttons, text boxes, combo boxes, NumberBox, search, date and time pickers, hyperlinks, labels without `WordWrap`) grow with the text instead of cutting it; their design height becomes a minimum. The change applies while the window is open; `WUITextScaleFactor` gives the current size. Controls at fixed coordinates do not push the ones below: leave room, or stack them with `Align = alTop`, which follows the real height. A button keeps its width: plan it for a larger text.
+- **HoldButton**: Narrator, Voice Access and the Enter key, which cannot hold the button, open a confirmation flyout instead (`Confirm` button, localized). Holding the mouse or the Space key confirms as before.
+
+### Fixes
+
+- **Memory**: a `TWinUIForm` with its content in the title bar no longer leaks the native title bar when it closes (WinUI issue microsoft-ui-xaml#12210, about 0.6 MB per window). WinUI itself still keeps a few handles per closed window.
+- **Closing RAD Studio**: an extension package that registered a XAML tag could cause an access violation in `rtl370.bpl` when the IDE closed (the tag was released after its package was unloaded). Extension packages now unregister their tags when they unload.
+- Designer: a component that contains WinUI controls (a grid inside a composite component) can be dropped into a `TWUIHost`.
+- **Scope styles**: reloading a style (`LoadFromString` with the same name) no longer reapplies it to a scope that is out of the visual tree (a page left but not yet freed). WinUI could crash there (access violation in `ValidateCornerRadiusValue`) when the scope held an expanded `Expander`. The scope takes the reloaded style when it is loaded again (cached page).
+
 ## 1.0.0
 
 ### Windows App SDK 2

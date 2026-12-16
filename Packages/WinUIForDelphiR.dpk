@@ -28,7 +28,7 @@ package WinUIForDelphiR;
 {$WRITEABLECONST OFF}
 {$MINENUMSIZE 1}
 {$IMAGEBASE $400000}
-{$DESCRIPTION 'WinUI for Delphi 1.0 - native WinUI 3 for Delphi (runtime)'}
+{$DESCRIPTION 'WinUI for Delphi 1.1 - native WinUI 3 for Delphi (runtime)'}
 {$RUNONLY}
 {$IMPLICITBUILD OFF}
 
@@ -49,7 +49,9 @@ contains
   WinUI.CrashReport in '..\Source\Core\WinUI.CrashReport.pas',
   WinUI.SdkTypes in '..\Source\Core\WinUI.SdkTypes.pas',
   WinUI.Version in '..\Source\Core\WinUI.Version.pas',
+  WinUI.Design in '..\Source\Core\WinUI.Design.pas',
   WinUI.Motion in '..\Source\Core\WinUI.Motion.pas',
+  WinUI.Composition in '..\Source\Core\WinUI.Composition.pas',
   WinUI.Windowing in '..\Source\Core\WinUI.Windowing.pas',
   WinUI.DataTransfer in '..\Source\Core\WinUI.DataTransfer.pas',
   WinUI.Dialogs in '..\Source\Core\WinUI.Dialogs.pas',
@@ -96,6 +98,7 @@ contains
   WinUI.Xaml.Loader in '..\Source\Xaml\WinUI.Xaml.Loader.pas',
   WinUI.Xaml.Binding in '..\Source\Xaml\WinUI.Xaml.Binding.pas',
   WinUI.Xaml.Runtime in '..\Source\Xaml\WinUI.Xaml.Runtime.pas',
+  WinUI.Xaml.Plugins in '..\Source\Xaml\WinUI.Xaml.Plugins.pas',
   WinUI.Xaml.VclHost in '..\Source\Xaml\WinUI.Xaml.VclHost.pas',
   WinUI.Ext.ComboXaml in '..\Source\Extensible\WinUI.Ext.ComboXaml.pas',
   WinUI.Ext.Combos in '..\Source\Extensible\WinUI.Ext.Combos.pas',
@@ -111,11 +114,17 @@ contains
   WinUI.Ext.DataGridTags in '..\Source\Extensible\WinUI.Ext.DataGridTags.pas',
   WinUI.Ext.XamlCombos in '..\Source\Extensible\WinUI.Ext.XamlCombos.pas',
   WinUI.Ext.XamlPickers in '..\Source\Extensible\WinUI.Ext.XamlPickers.pas',
+  WinUI.Ext.XamlControl in '..\Source\Extensible\WinUI.Ext.XamlControl.pas',
   WinUI.Ext.XamlDataGrid in '..\Source\Extensible\WinUI.Ext.XamlDataGrid.pas',
   WinUI.Ext.ComboExXaml in '..\Source\Extensible\WinUI.Ext.ComboExXaml.pas',
   WinUI.Ext.ComboEx in '..\Source\Extensible\WinUI.Ext.ComboEx.pas',
   WinUI.Ext.ComboExControls in '..\Source\Extensible\WinUI.Ext.ComboExControls.pas',
   WinUI.Ext.ComboExTags in '..\Source\Extensible\WinUI.Ext.ComboExTags.pas',
-  WinUI.Ext.XamlComboEx in '..\Source\Extensible\WinUI.Ext.XamlComboEx.pas';
+  WinUI.Ext.XamlComboEx in '..\Source\Extensible\WinUI.Ext.XamlComboEx.pas',
+  WinUI.Ext.ExtraXaml in '..\Source\Extensible\WinUI.Ext.ExtraXaml.pas',
+  WinUI.Ext.Extras in '..\Source\Extensible\WinUI.Ext.Extras.pas',
+  WinUI.Ext.ExtraControls in '..\Source\Extensible\WinUI.Ext.ExtraControls.pas',
+  WinUI.Ext.ExtraTags in '..\Source\Extensible\WinUI.Ext.ExtraTags.pas',
+  WinUI.Ext.XamlExtras in '..\Source\Extensible\WinUI.Ext.XamlExtras.pas';
 
 end.

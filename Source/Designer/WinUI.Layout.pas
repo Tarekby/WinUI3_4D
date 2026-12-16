@@ -933,10 +933,7 @@ begin
         FE.Width := W;
       end;
       FE.put_VerticalAlignment(Winapi.Microsoft.CommonTypes.VerticalAlignment.Top);
-      if C.LiveAutoHeight then
-        FE.Height := NaN
-      else
-        FE.Height := H;
+      C.ApplyLiveHeight(FE, H);
     end
     else
     begin
@@ -1512,10 +1509,7 @@ begin
         FE.put_VerticalAlignment(Winapi.Microsoft.CommonTypes.VerticalAlignment.Center)
       else
         FE.put_VerticalAlignment(Winapi.Microsoft.CommonTypes.VerticalAlignment.Top);
-      if C.LiveAutoHeight then
-        FE.Height := NaN
-      else
-        FE.Height := H;
+      C.ApplyLiveHeight(FE, H);
     end;
     LayoutNested(C, TSizeF.Create(W, H), APPI);
   end;
@@ -2622,6 +2616,7 @@ end;
 procedure TWUIFlyout.AdoptXamlRoot(const AElement: IFrameworkElement);
 var
   R: IXamlRoot;
+  Token: EventRegistrationToken;
 begin
   if (AElement = nil) or not IsLive then
     Exit;
@@ -2634,12 +2629,14 @@ begin
     // sans référence : capturé, il serait gardé par le cadre de la méthode anonyme,
     // que l'élément garde lui-même (cycle : ni l'un ni l'autre n'était libéré). Le
     // gestionnaire est celui de l'élément, qui existe donc tant qu'il peut être appelé.
+    // Une fois servi, il se retire (sinon un par appel : LinkTarget, ShowAt)
     var E: Pointer := Pointer(AElement);
-    AElement.add_Loaded(TWUIRoutedHandler.Create(
+    Token := AElement.add_Loaded(TWUIRoutedHandler.Create(
       procedure
       begin
         if IsLive and ((Peer as Primitives_IFlyoutBase).XamlRoot = nil) then
           (Peer as Primitives_IFlyoutBase).XamlRoot := (IFrameworkElement(E) as IUIElement).XamlRoot;
+        IFrameworkElement(E).remove_Loaded(Token);
       end, Alive));
   end;
 end;
